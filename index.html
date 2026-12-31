@@ -1,624 +1,2015 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MAG7 1m & 恆指 1H Retest 紀律終端 v6</title>
+  <title>MAG7 1m &amp; 恆指 1H Retest 紀律終端 v7</title>
   <style>
-<!-- ... existing code ... -->
-        <div class="toolbar-actions">
-          <button id="btnDataModal" class="tool-btn" style="border-radius:999px;">
-            <span id="srcDot" class="status-dot amber"></span>
-            <span id="srcLabel">Finnhub 連線中</span>
-            <span id="srcLatency" class="mono hidden" style="font-size:10px;color:var(--cyan);">--ms</span>
-          </button>
+    :root {
+      --bg-main: #0b0f17;
+      --bg-card: #121826;
+      --bg-sub: #1a2234;
+      --border: #263149;
+      --text: #f1f5f9;
+      --text-dim: #94a3b8;
+      --bull: #00d26a;
+      --bear: #ff3b5c;
+      --warn: #f59e0b;
+      --blue: #3b82f6;
+      --cyan: #22d3ee;
+    }
 
-          <button id="btnRefreshReal" class="tool-btn active-blue" title="立即向 Finnhub 拉取七雄最新真實報價">🔄 刷新實價</button>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-          <div id="simControlsWrap" class="seg-group hidden" style="padding:2px;">
-            <button id="btnSimToggle" class="seg-btn active-blue" title="暫停/繼續模擬">⏸</button>
-            <button data-spd="1" class="seg-btn spd-btn active-blue">1x</button>
-            <button data-spd="3" class="seg-btn spd-btn">3x</button>
-            <button data-spd="10" class="seg-btn spd-btn">10x</button>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-main);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-sub);
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-height: 36px;
+      font-weight: 600;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      opacity: 0.75;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 頂部錯誤捕捉條 */
+    #errBar {
+      background: #7f1d1d;
+      color: #fecaca;
+      padding: 8px 12px;
+      font-size: 12px;
+      border-bottom: 1px solid #ef4444;
+      word-break: break-all;
+    }
+
+    /* 頂部導航 */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 23, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 10px 8px;
+    }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-pill {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #93c5fd;
+      white-space: nowrap;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tab-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .tab-btn.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .clock-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tool-btn {
+      padding: 6px 10px;
+      min-height: 32px;
+      font-size: 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      background: var(--warn);
+    }
+    .dot.green { background: var(--bull); }
+    .dot.red { background: var(--bear); }
+    .dot.amber { background: var(--warn); }
+    .dot.blue { background: var(--blue); }
+
+    .btn-blue {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(59, 130, 246, 0.65);
+      color: #dbeafe;
+    }
+
+    .btn-green {
+      background: rgba(0, 210, 106, 0.2);
+      border-color: rgba(0, 210, 106, 0.6);
+      color: #bbf7d0;
+    }
+
+    .btn-red {
+      background: rgba(255, 59, 92, 0.22);
+      border-color: rgba(255, 59, 92, 0.7);
+      color: #fecdd3;
+    }
+
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fde68a;
+    }
+
+    /* 警報橫幅 */
+    @keyframes flashRed {
+      0%, 100% { background: rgba(185, 28, 28, 0.95); border-color: #fca5a5; }
+      50% { background: rgba(127, 29, 29, 0.95); border-color: #ef4444; }
+    }
+
+    .alert-banner {
+      margin: 8px 10px 0;
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid transparent;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .alert-buy {
+      background: rgba(6, 78, 59, 0.95);
+      border-color: var(--bull);
+      color: #ecfdf5;
+    }
+
+    .alert-stop {
+      animation: flashRed 0.9s infinite;
+      color: #fff1f2;
+    }
+
+    .alert-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .alert-sub {
+      font-size: 12px;
+      opacity: 0.92;
+      margin-top: 2px;
+    }
+
+    /* 主容器 */
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 900px) {
+      .container.mag7-layout {
+        grid-template-columns: 310px 1fr;
+        align-items: start;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .card-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .card-body {
+      padding: 10px 12px;
+    }
+
+    /* 七雄清單 */
+    .stock-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      padding: 8px;
+    }
+
+    @media (min-width: 520px) and (max-width: 899px) {
+      .stock-list {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .stock-item {
+      background: var(--bg-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .stock-item.selected {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.08);
+    }
+
+    .stock-item.holding {
+      border-color: var(--blue);
+    }
+
+    .stock-item.stopped {
+      border-color: var(--bear);
+      background: rgba(255, 59, 92, 0.12);
+    }
+
+    .stock-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sym {
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .sym-name {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+
+    .state-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .tag-wait { color: #cbd5e1; }
+    .tag-bo { color: #fcd34d; border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
+    .tag-buy { color: #86efac; border-color: rgba(0, 210, 106, 0.55); background: rgba(0, 210, 106, 0.15); }
+    .tag-stop { color: #fda4af; border-color: rgba(255, 59, 92, 0.65); background: rgba(255, 59, 92, 0.18); }
+
+    .price-up { color: var(--bull); }
+    .price-dn { color: var(--bear); }
+
+    /* 主圖區 */
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      background: #090c12;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .canvas-wrap.macd-wrap {
+      height: 120px;
+      border-top: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .control-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .input-box {
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      min-height: 36px;
+      color: var(--text);
+      width: 110px;
+    }
+
+    .input-wide {
+      width: 100%;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg-main);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      padding: 5px 9px;
+      min-height: 30px;
+      font-size: 11px;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      border-radius: 7px;
+    }
+
+    .seg-btn.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .big-price {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .param-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .param-item label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+
+    .log-list {
+      max-height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .log-item {
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+
+    /* 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hint-txt {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- 錯誤捕捉條：若有任何未預期 JS 錯誤會在此顯示，絕不靜默白屏 -->
+  <div id="errBar" class="hidden"></div>
+
+  <!-- 頂部導航 -->
+  <header class="app-header">
+    <div class="title-row">
+      <div class="brand">📈 MAG7 &amp; 恆指 Retest 終端 <span class="badge-pill">v7</span></div>
+      <span id="simBadge" class="badge-pill hidden" style="border-color:#f59e0b;color:#fde68a;background:rgba(245,158,11,0.18);">模擬模式</span>
+    </div>
+
+    <!-- 雙分頁 -->
+    <div class="tabs">
+      <button id="tabMag7" class="tab-btn active">🇺🇸 美股七雄 1m 開市 Retest</button>
+      <button id="tabHsi" class="tab-btn">🇭🇰 恆指小時圖 (HSImain 1H)</button>
+    </div>
+
+    <!-- 即時雙時區時鐘 -->
+    <div class="clock-bar mono">
+      <span id="clockET">ET --:--:--</span>
+      <span id="clockHKT">HKT --:--:--</span>
+    </div>
+
+    <!-- 工具列 -->
+    <div class="toolbar">
+      <button id="btnSourceBadge" class="tool-btn">
+        <span id="srcDot" class="dot amber"></span>
+        <span id="srcText">Finnhub 連線中</span>
+      </button>
+      <button id="btnRefresh" class="tool-btn btn-blue">🔄 刷新實價</button>
+      <button id="btnOpenModal" class="tool-btn">⚙️ 設定 API Key</button>
+      <button id="btnSound" class="tool-btn btn-green">🔊 音效開</button>
+      <button id="btnWake" class="tool-btn">☀️ 防休眠</button>
+    </div>
+  </header>
+
+  <!-- 綠色買入 CALL 橫幅 -->
+  <div id="buyBanner" class="alert-banner alert-buy hidden">
+    <div>
+      <div id="buyBannerTitle" class="alert-title">🟢 回測確認・買入 CALL 訊號</div>
+      <div id="buyBannerSub" class="alert-sub mono">--</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btnAcceptCall" class="btn-green">✅ 標記已揸 CALL</button>
+      <button id="btnCloseBuy">關閉</button>
+    </div>
+  </div>
+
+  <!-- 紅色閃爍破位止蝕橫幅 -->
+  <div id="stopBanner" class="alert-banner alert-stop hidden">
+    <div>
+      <div id="stopBannerTitle" class="alert-title">🔴 回測破位・立即止蝕！</div>
+      <div id="stopBannerSub" class="alert-sub mono">--</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button id="btnAckStop" class="btn-red">🛑 我已止蝕平倉</button>
+      <button id="btnMuteStop">靜音</button>
+    </div>
+  </div>
+
+  <!-- 頁面 1：美股七雄 1m 開市 Retest -->
+  <main id="pageMag7" class="container mag7-layout">
+    <!-- 左側七雄清單 -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">美股七雄監控清單</div>
+        <span id="holdCount" class="badge-pill">持倉 0</span>
+      </div>
+      <div id="stockList" class="stock-list"></div>
+    </section>
+
+    <!-- 右側主圖與操作 -->
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <section class="card">
+        <div class="card-body">
+          <div class="stock-row">
+            <div>
+              <span id="selSym" style="font-size:20px;font-weight:900;">NVDA</span>
+              <span id="selName" style="font-size:12px;color:var(--text-dim);margin-left:5px;">輝達</span>
+            </div>
+            <span id="selStateTag" class="state-tag tag-wait">等突破</span>
           </div>
 
-          <button id="btnWakeLock" class="tool-btn">☀️ <span id="wakeText">防休眠</span></button>
-<!-- ... existing code ... -->
-      <!-- 開市前 3 個驗收測試 -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">🧪 開市前驗收測試</div>
-          <span style="font-size:10px;color:var(--text-dim);">不污染真實報價</span>
+          <div class="stat-row mono">
+            <span id="selPrice" class="big-price">$--</span>
+            <span id="selChg" style="font-size:13px;font-weight:700;">--%</span>
+            <span id="selStopTxt" style="font-size:12px;color:#fda4af;">止蝕 $--</span>
+          </div>
+
+          <div class="control-grid">
+            <button id="btnToggleHold" class="btn-blue">⚡ 標記揸緊 CALL</button>
+            <button id="btnResetState">🔄 重置結構</button>
+            <div class="seg-group">
+              <button data-km="PMH" class="seg-btn km-btn active">PMH</button>
+              <button data-km="ORB1" class="seg-btn km-btn">ORB1</button>
+              <button data-km="MANUAL" class="seg-btn km-btn">手動</button>
+            </div>
+          </div>
+
+          <div class="control-grid">
+            <label for="inpManualKey" style="font-size:12px;color:var(--text-dim);">關鍵位 $</label>
+            <input id="inpManualKey" type="number" step="0.01" class="input-box mono" placeholder="輸入價位" />
+            <button id="btnLockKey" class="btn-blue">鎖定</button>
+          </div>
         </div>
-        <div style="padding:9px 11px;display:grid;gap:6px;">
-          <button id="btnTestBuy" class="test-btn" style="background:rgba(0,210,106,0.14);border-color:rgba(0,210,106,0.45);color:var(--bull);">🟢 測試買入綠屏</button>
-          <button id="btnTestPreWarn" class="test-btn" style="background:rgba(245,158,11,0.15);border-color:rgba(245,158,11,0.5);color:#fcd34d;">🟡 測試插針黃警</button>
-          <button id="btnTestStop" class="test-btn" style="background:rgba(255,59,92,0.16);border-color:rgba(255,59,92,0.55);color:#fda4af;">🔴 測試破位紅屏</button>
+
+        <!-- 1m K 線畫布 -->
+        <div id="mag7Wrap" class="canvas-wrap">
+          <canvas id="mag7Canvas"></canvas>
+        </div>
+
+        <div class="card-body">
+          <div class="param-row">
+            <div class="param-item">
+              <label for="inpTol">回測容差 %</label>
+              <input id="inpTol" type="number" step="0.05" min="0.05" max="2" class="input-box input-wide mono" value="0.25" />
+            </div>
+            <div class="param-item">
+              <label for="inpBuf">止蝕緩衝 %</label>
+              <input id="inpBuf" type="number" step="0.05" min="0.05" max="2" class="input-box input-wide mono" value="0.20" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 演練測試按鈕（不污染真實報價） -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">🧪 演練測試（不覆蓋真實價格）</div>
+        </div>
+        <div class="card-body" style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="btnTestBuy" class="btn-green">🟢 模擬回測買入</button>
+          <button id="btnTestStop" class="btn-red">🔴 模擬破位止蝕</button>
+          <button id="btnTestReset">🧹 重置警報</button>
+        </div>
+      </section>
+
+      <!-- 警報紀錄 -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">📋 警報紀錄</div>
+          <button id="btnClearLogs" style="padding:4px 8px;min-height:26px;font-size:11px;">清空</button>
+        </div>
+        <div class="card-body">
+          <div id="logList" class="log-list">
+            <div class="hint-txt">暫無警報紀錄</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 頁面 2：恆指小時圖 (HSImain 1H) -->
+  <main id="pageHsi" class="container hidden">
+    <section class="card">
+      <div class="card-body">
+        <div class="stock-row">
+          <div>
+            <span style="font-size:18px;font-weight:900;">HSImain</span>
+            <span style="font-size:12px;color:var(--text-dim);margin-left:5px;">恆指期貨 1小時圖</span>
+          </div>
+          <span id="hsiStateTag" class="state-tag tag-wait">監測中</span>
+        </div>
+
+        <div class="stat-row mono" style="margin-top:4px;">
+          <span id="hsiPrice" class="big-price">22801</span>
+          <span id="hsiDirTxt" style="font-size:12px;font-weight:700;color:var(--bull);">好倉防守</span>
+          <span id="hsiStopTxt" style="font-size:12px;color:#fda4af;">止蝕 --</span>
+        </div>
+
+        <div class="control-grid">
+          <div class="seg-group">
+            <button id="btnHsiLong" class="seg-btn active">🐂 好倉（做多）</button>
+            <button id="btnHsiShort" class="seg-btn">🐻 淡倉（做空）</button>
+          </div>
+          <button id="btnHsiSim" class="btn-warn">▶ 模擬 1H 行情</button>
+          <button id="btnHsiTestStop" class="btn-red">測試破位警報</button>
+        </div>
+
+        <div class="param-row">
+          <div class="param-item">
+            <label for="inpHsiPrice">手動輸入最新點數</label>
+            <div style="display:flex;gap:5px;">
+              <input id="inpHsiPrice" type="number" step="1" class="input-box input-wide mono" value="22801" />
+              <button id="btnHsiApplyPrice" class="btn-blue" style="flex-shrink:0;">更新</button>
+            </div>
+          </div>
+          <div class="param-item">
+            <label for="inpHsiKey">關鍵位 / 防守點數</label>
+            <div style="display:flex;gap:5px;">
+              <input id="inpHsiKey" type="number" step="1" class="input-box input-wide mono" value="22750" />
+              <button id="btnHsiApplyKey" class="btn-blue" style="flex-shrink:0;">鎖定</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 可篩選警報歷史紀錄 -->
-      <div class="panel">
-        <div class="panel-head" style="flex-direction:column;align-items:stretch;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <div class="panel-title">📋 即時警報紀錄</div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button id="btnClearLogs" style="font-size:11px;color:var(--text-dim);">清空</button>
-              <button id="btnClearCacheSide" style="font-size:11px;color:#fda4af;">🧹 重置快取</button>
-            </div>
-          </div>
-          <div class="seg-group" style="display:grid;grid-template-columns:repeat(4,1fr);">
-<!-- ... existing code ... -->
-        <div id="paneFinnhub" style="background:var(--bg-main);border:1px solid var(--border);border-radius:10px;padding:10px;">
-          <label for="inpFinnhubKey" style="display:block;font-weight:700;color:var(--bull);margin-bottom:5px;font-size:11px;">Finnhub API Key（WS 實時 + 15秒 REST 備援）</label>
-          <div style="display:flex;gap:6px;">
-            <input id="inpFinnhubKey" type="text" class="text-input mono" placeholder="貼上您的 Finnhub API Key..." />
-            <button id="btnTestApiKey" class="btn-primary btn-green" style="flex-shrink:0;">🔍 測試連線</button>
-          </div>
-          <div id="finnhubStatusTxt" style="font-size:10px;color:var(--text-dim);margin-top:6px;">
-            狀態：初始化中...
-          </div>
-          <div id="apiDiagLog" class="mono" style="margin-top:7px;padding:7px 8px;border-radius:8px;background:#070a10;border:1px solid var(--border);font-size:10px;color:#93c5fd;line-height:1.5;white-space:pre-line;">
-            診斷日誌：等待測試或首次同步...
-          </div>
-        </div>
-<!-- ... existing code ... -->
+      <!-- 恆指 1H 主圖 -->
+      <div id="hsiWrap" class="canvas-wrap">
+        <canvas id="hsiCanvas"></canvas>
+      </div>
+      <!-- 底部同步 MACD(12,26,9) 副圖 -->
+      <div id="macdWrap" class="canvas-wrap macd-wrap">
+        <canvas id="macdCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- API 與數據源設定彈窗 -->
+  <div id="apiModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>⚙️ 數據源與 API 設定</span>
+        <button id="btnCloseModal" style="padding:4px 9px;min-height:28px;">✕</button>
+      </div>
+
+      <div class="seg-group" style="display:grid;grid-template-columns:1fr 1fr;margin-bottom:12px;">
+        <button id="btnModeLive" class="seg-btn active">🌐 Finnhub Live</button>
+        <button id="btnModeSim" class="seg-btn">🧪 模擬行情</button>
+      </div>
+
+      <label for="inpApiKey" style="display:block;font-size:12px;color:var(--text-dim);margin-bottom:4px;">Finnhub API Key</label>
+      <input id="inpApiKey" type="text" class="input-box input-wide mono" placeholder="輸入 Finnhub API Key" />
+      <div id="apiDiagTxt" class="hint-txt mono">狀態：等待同步...</div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button id="btnSaveApi" class="btn-green" style="flex:1;">儲存並套用</button>
+        <button id="btnResetCache" class="btn-red">清除快取</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    'use strict';
+    (function () {
+      'use strict';
 
-    const LS_KEY = 'mag7_hsi_terminal_v6';
-    const DEFAULT_FINNHUB_KEY = 'dcr2e41r01qurcqmpnmgdcr2e41r01qurcqmpnn0';
+      // 全局錯誤捕捉條，確保絕對不靜默白屏
+      function showErr(msg) {
+        try {
+          var bar = document.getElementById('errBar');
+          if (bar) {
+            bar.classList.remove('hidden');
+            bar.textContent = '執行提示：' + msg;
+          }
+        } catch (e) {}
+      }
 
-    const MAG7_META = [
-<!-- ... existing code ... -->
-    // 全域狀態
-    const app = {
-      activePage: 'MAG7',
-      selected: 'NVDA',
-      dataMode: 'FINNHUB',
-      modalMode: 'FINNHUB',
-      finnhubKey: DEFAULT_FINNHUB_KEY,
-      futuUrl: 'ws://localhost:8765',
-      simPlaying: false,
-      simSpeed: 1,
-      simTimer: null,
-      ws: null,
-      wsState: 'CLOSED', // 'OPEN' | 'CONNECTING' | 'CLOSED'
-      wsLastCode: '--',
-      wsTickCount: 0,
-      restOk: false,
-      restLastCode: 0,
-      restLastHKT: '--:--:--',
-      restPollTimer: null,
-      restPollMs: 15000,
-      wsReconnectTimer: null,
-      pingTimer: null,
-      soundOn: true,
-<!-- ... existing code ... -->
-    // --------------------------------------------------------------------------
-    // 5. MAG7 數據初始化與 5 段式 Retest 狀態機
-    // --------------------------------------------------------------------------
-    function initStocks(saved) {
-      var nowMin = Math.floor(Date.now() / 60000) * 60;
-      MAG7_META.forEach(function (m) {
-        var prevSaved = (saved && saved.heldMap && saved.heldMap[m.sym]) ? saved.heldMap[m.sym] : {};
-        var candles = [];
-        var p = m.base;
-        var pmh = m.base, orb1 = m.base, orb5 = m.base;
+      window.onerror = function (message, source, lineno) {
+        showErr(message + (lineno ? ' (第 ' + lineno + ' 行)' : ''));
+        return false;
+      };
 
-        if (app.dataMode === 'SIM') {
-          p = m.base * (0.992 + Math.random() * 0.008);
-          var pv = 0, tv = 0;
-          for (var i = 55; i >= 1; i--) {
+      var LS_KEY = 'mag7_hsi_v7_state';
+      var DEFAULT_API_KEY = 'dcr2e41r01qurcqmpnmgdcr2e41r01qurcqmpnn0';
+
+      var MAG7_META = [
+        { sym: 'NVDA', name: '輝達', base: 138.0 },
+        { sym: 'AAPL', name: '蘋果', base: 252.0 },
+        { sym: 'MSFT', name: '微軟', base: 430.0 },
+        { sym: 'AMZN', name: '亞馬遜', base: 222.0 },
+        { sym: 'GOOGL', name: '谷歌', base: 193.0 },
+        { sym: 'META', name: 'Meta', base: 598.0 },
+        { sym: 'TSLA', name: '特斯拉', base: 387.5 }
+      ];
+
+      var STATE_CODE = {
+        WAIT: 'WAIT',
+        BREAKOUT: 'BREAKOUT',
+        BUY: 'BUY',
+        STOP: 'STOP'
+      };
+
+      var app = {
+        page: 'MAG7',
+        selected: 'NVDA',
+        mode: 'FINNHUB',
+        apiKey: DEFAULT_API_KEY,
+        soundOn: true,
+        tolPct: 0.25,
+        bufPct: 0.20,
+        stocks: {},
+        logs: [],
+        restTimer: null,
+        simTimer: null,
+        ws: null,
+        wsConnected: false,
+        restSynced: false,
+        lastRestStatus: 0,
+        lastSyncTime: '--:--:--',
+        activeAlertSym: null,
+        sirenTimer: null,
+        wakeLockObj: null,
+        audioCtx: null,
+        hsi: {
+          dir: 'LONG',
+          price: 22801,
+          keyLevel: 22750,
+          simOn: false,
+          simTimer: null,
+          candles: []
+        }
+      };
+
+      // -------------------- 工具函式 --------------------
+      function fmt2(n) {
+        if (typeof n !== 'number' || isNaN(n)) return '--';
+        return n.toFixed(2);
+      }
+
+      function nowHKT() {
+        try {
+          return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hong_Kong', hour12: false });
+        } catch (e) {
+          var d = new Date();
+          return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+        }
+      }
+
+      function nowET() {
+        try {
+          return new Date().toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour12: false });
+        } catch (e) {
+          return '--:--:--';
+        }
+      }
+
+      function getKeyLevel(st) {
+        if (st.keyMode === 'ORB1') return st.orb1;
+        if (st.keyMode === 'MANUAL') return st.manualKey;
+        return st.pmh;
+      }
+
+      function getStopLine(st) {
+        var kl = getKeyLevel(st);
+        var buf = kl * (app.bufPct / 100);
+        return Number((kl - buf).toFixed(2));
+      }
+
+      function stateLabel(code) {
+        if (code === STATE_CODE.BREAKOUT) return { txt: '⛔ 未回測勿追', cls: 'tag-bo' };
+        if (code === STATE_CODE.BUY) return { txt: '🟢 回測買入 CALL', cls: 'tag-buy' };
+        if (code === STATE_CODE.STOP) return { txt: '🔴 破位止蝕', cls: 'tag-stop' };
+        return { txt: '⏳ 等突破', cls: 'tag-wait' };
+      }
+
+      // -------------------- 本地快取 --------------------
+      function loadCache() {
+        try {
+          var raw = localStorage.getItem(LS_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveCache() {
+        try {
+          var heldMap = {};
+          var i;
+          for (i = 0; i < MAG7_META.length; i++) {
+            var sym = MAG7_META[i].sym;
+            var st = app.stocks[sym];
+            if (st) {
+              heldMap[sym] = {
+                holding: st.holding,
+                keyMode: st.keyMode,
+                manualKey: st.manualKey
+              };
+            }
+          }
+          var payload = {
+            mode: app.mode,
+            apiKey: app.apiKey,
+            tolPct: app.tolPct,
+            bufPct: app.bufPct,
+            soundOn: app.soundOn,
+            heldMap: heldMap,
+            hsiDir: app.hsi.dir,
+            hsiKey: app.hsi.keyLevel
+          };
+          localStorage.setItem(LS_KEY, JSON.stringify(payload));
+        } catch (e) {}
+      }
+
+      // -------------------- 音效 --------------------
+      function ensureAudio() {
+        try {
+          if (!app.audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) app.audioCtx = new AC();
+          }
+          if (app.audioCtx && app.audioCtx.state === 'suspended') {
+            app.audioCtx.resume();
+          }
+        } catch (e) {}
+      }
+
+      function playTone(freq, dur, delay) {
+        if (!app.soundOn) return;
+        try {
+          ensureAudio();
+          if (!app.audioCtx) return;
+          var osc = app.audioCtx.createOscillator();
+          var gain = app.audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.14;
+          osc.connect(gain);
+          gain.connect(app.audioCtx.destination);
+          var start = app.audioCtx.currentTime + (delay || 0);
+          osc.start(start);
+          osc.stop(start + dur);
+        } catch (e) {}
+      }
+
+      function playBuySound() {
+        playTone(660, 0.12, 0);
+        playTone(880, 0.14, 0.13);
+        playTone(1100, 0.2, 0.28);
+      }
+
+      function playStopSound() {
+        playTone(420, 0.14, 0);
+        playTone(260, 0.18, 0.16);
+        playTone(420, 0.14, 0.36);
+      }
+
+      function stopSiren() {
+        if (app.sirenTimer) {
+          clearInterval(app.sirenTimer);
+          app.sirenTimer = null;
+        }
+      }
+
+      function startSiren() {
+        stopSiren();
+        playStopSound();
+        app.sirenTimer = setInterval(function () {
+          playStopSound();
+        }, 2600);
+      }
+
+      // -------------------- 紀錄與橫幅 --------------------
+      function addLog(sym, title, detail) {
+        try {
+          app.logs.unshift({ time: nowHKT(), sym: sym, title: title, detail: detail });
+          if (app.logs.length > 30) app.logs.pop();
+          renderLogs();
+        } catch (e) {}
+      }
+
+      function renderLogs() {
+        try {
+          var box = document.getElementById('logList');
+          if (!box) return;
+          if (!app.logs.length) {
+            box.innerHTML = '<div class="hint-txt">暫無警報紀錄</div>';
+            return;
+          }
+          var html = '';
+          for (var i = 0; i < app.logs.length; i++) {
+            var item = app.logs[i];
+            html += '<div class="log-item"><div style="display:flex;justify-content:space-between;font-weight:700;"><span>' +
+              item.sym + ' · ' + item.title + '</span><span class="mono" style="color:var(--text-dim);">' +
+              item.time + '</span></div><div style="color:var(--text-dim);margin-top:2px;">' + item.detail + '</div></div>';
+          }
+          box.innerHTML = html;
+        } catch (e) {}
+      }
+
+      function showBuyBanner(sym, text) {
+        try {
+          app.activeAlertSym = sym;
+          document.getElementById('buyBannerTitle').textContent = '🟢 ' + sym + ' 回測確認・買入 CALL';
+          document.getElementById('buyBannerSub').textContent = text;
+          document.getElementById('buyBanner').classList.remove('hidden');
+          playBuySound();
+        } catch (e) {}
+      }
+
+      function showStopBanner(sym, text) {
+        try {
+          app.activeAlertSym = sym;
+          document.getElementById('stopBannerTitle').textContent = '🔴 ' + sym + ' 回測破位・立即止蝕！';
+          document.getElementById('stopBannerSub').textContent = text;
+          document.getElementById('stopBanner').classList.remove('hidden');
+          startSiren();
+        } catch (e) {}
+      }
+
+      function clearAlerts() {
+        stopSiren();
+        app.activeAlertSym = null;
+        try {
+          document.getElementById('buyBanner').classList.add('hidden');
+          document.getElementById('stopBanner').classList.add('hidden');
+        } catch (e) {}
+      }
+
+      // -------------------- 初始化資料 --------------------
+      function initStocks(saved) {
+        var nowMin = Math.floor(Date.now() / 60000) * 60;
+        for (var i = 0; i < MAG7_META.length; i++) {
+          var m = MAG7_META[i];
+          var s = (saved && saved.heldMap && saved.heldMap[m.sym]) ? saved.heldMap[m.sym] : {};
+          var candles = [];
+          var p = m.base;
+          for (var j = 28; j >= 1; j--) {
             var o = Number(p.toFixed(2));
-            var c = Number((o + (Math.random() - 0.485) * m.base * 0.0022).toFixed(2));
-            var h = Number((Math.max(o, c) + Math.random() * m.base * 0.0012).toFixed(2));
-            var l = Number((Math.min(o, c) - Math.random() * m.base * 0.0012).toFixed(2));
-            var v = Math.floor(12000 + Math.random() * 48000);
-            pv += ((h + l + c) / 3) * v;
-            tv += v;
-            candles.push({ time: nowMin - i * 60, open: o, high: h, low: l, close: c, volume: v, vwap: pv / tv, marker: null });
+            var c = Number((o + (Math.random() - 0.49) * m.base * 0.002).toFixed(2));
+            var h = Number((Math.max(o, c) + Math.random() * m.base * 0.001).toFixed(2));
+            var l = Number((Math.min(o, c) - Math.random() * m.base * 0.001).toFixed(2));
+            candles.push({ time: nowMin - j * 60, open: o, high: h, low: l, close: c });
             p = c;
           }
-          pmh = Number((Math.max.apply(null, candles.slice(0, 20).map(function (x) { return x.high; }))).toFixed(2));
-          orb1 = candles[20] ? candles[20].high : pmh;
-          orb5 = Number((Math.max.apply(null, candles.slice(20, 25).map(function (x) { return x.high; }))).toFixed(2));
+          var lastC = candles[candles.length - 1].close;
+          var pmh = Number((lastC * 1.003).toFixed(2));
+          app.stocks[m.sym] = {
+            sym: m.sym,
+            name: m.name,
+            price: lastC,
+            prevClose: Number((lastC * 0.996).toFixed(2)),
+            pmh: pmh,
+            orb1: Number((lastC * 1.002).toFixed(2)),
+            keyMode: s.keyMode || 'PMH',
+            manualKey: s.manualKey || pmh,
+            holding: Boolean(s.holding),
+            state: STATE_CODE.WAIT,
+            retested: false,
+            realSynced: false,
+            candles: candles
+          };
+        }
+      }
+
+      function initHsi() {
+        var candles = [];
+        var p = 22680;
+        for (var i = 45; i >= 1; i--) {
+          var o = Math.round(p);
+          var c = Math.round(o + (Math.random() - 0.48) * 65);
+          var h = Math.round(Math.max(o, c) + Math.random() * 35);
+          var l = Math.round(Math.min(o, c) - Math.random() * 35);
+          candles.push({ open: o, high: h, low: l, close: c });
+          p = c;
+        }
+        app.hsi.candles = candles;
+        app.hsi.price = candles[candles.length - 1].close;
+      }
+
+      // -------------------- 狀態機評估 --------------------
+      function evaluateStock(st) {
+        var kl = getKeyLevel(st);
+        var tol = kl * (app.tolPct / 100);
+        var sl = getStopLine(st);
+        var p = st.price;
+
+        if (st.state === STATE_CODE.WAIT) {
+          if (p > kl + tol * 0.5) {
+            st.state = STATE_CODE.BREAKOUT;
+            addLog(st.sym, '⛔ 突破未回測', '現價 $' + fmt2(p) + ' 突破關鍵位 $' + fmt2(kl) + '，忍手勿追');
+          }
+        } else if (st.state === STATE_CODE.BREAKOUT) {
+          if (p <= kl + tol && p >= sl) {
+            st.retested = true;
+          }
+          if (st.retested && p > kl + tol * 0.25) {
+            st.state = STATE_CODE.BUY;
+            var txt = '現價 $' + fmt2(p) + ' · 關鍵位 $' + fmt2(kl) + ' · 止蝕 $' + fmt2(sl);
+            addLog(st.sym, '🟢 回測確認買入 CALL', txt);
+            showBuyBanner(st.sym, txt);
+          } else if (p < sl) {
+            st.state = STATE_CODE.STOP;
+            if (st.holding) {
+              var sTxt = '現價 $' + fmt2(p) + ' 跌穿止蝕線 $' + fmt2(sl);
+              addLog(st.sym, '🔴 破位止蝕', sTxt);
+              showStopBanner(st.sym, sTxt);
+            }
+          }
+        } else if (st.state === STATE_CODE.BUY) {
+          if (p < sl) {
+            st.state = STATE_CODE.STOP;
+            var msg = '現價 $' + fmt2(p) + ' 跌穿止蝕線 $' + fmt2(sl);
+            addLog(st.sym, '🔴 破位止蝕', msg);
+            if (st.holding) {
+              showStopBanner(st.sym, msg);
+            }
+          }
+        }
+      }
+
+      // -------------------- 狀態膠囊與時鐘 --------------------
+      function updateClocks() {
+        try {
+          document.getElementById('clockET').textContent = 'ET ' + nowET();
+          document.getElementById('clockHKT').textContent = 'HKT ' + nowHKT();
+        } catch (e) {}
+      }
+
+      function updateSourceBadge() {
+        try {
+          var dot = document.getElementById('srcDot');
+          var txt = document.getElementById('srcText');
+          var simBadge = document.getElementById('simBadge');
+          var diag = document.getElementById('apiDiagTxt');
+
+          if (app.mode === 'SIM') {
+            dot.className = 'dot blue';
+            txt.textContent = '模擬行情';
+            simBadge.classList.remove('hidden');
+            if (diag) diag.textContent = '狀態：模擬行情運行中（不連接網路）';
+            return;
+          }
+
+          simBadge.classList.add('hidden');
+          if (app.lastRestStatus === 401 || app.lastRestStatus === 403) {
+            dot.className = 'dot red';
+            txt.textContent = 'Finnhub 錯誤 (401)';
+            if (diag) diag.textContent = '狀態：API Key 無效 (HTTP ' + app.lastRestStatus + ')';
+          } else if (app.restSynced && app.wsConnected) {
+            dot.className = 'dot green';
+            txt.textContent = 'Finnhub 已同步 (WS+REST)';
+            if (diag) diag.textContent = '狀態：WS 與 REST 均已連線 · 更新 HKT ' + app.lastSyncTime;
+          } else if (app.restSynced) {
+            dot.className = 'dot green';
+            txt.textContent = 'Finnhub 已同步 (REST)';
+            if (diag) diag.textContent = '狀態：已拉取真實報價（15s 刷新）· 更新 HKT ' + app.lastSyncTime;
+          } else if (app.lastRestStatus === 429) {
+            dot.className = 'dot amber';
+            txt.textContent = 'Finnhub 限速 (429)';
+            if (diag) diag.textContent = '狀態：請求過於頻繁，稍後自動重試';
+          } else {
+            dot.className = 'dot amber';
+            txt.textContent = 'Finnhub 連線中';
+            if (diag) diag.textContent = '狀態：正在連線 Finnhub 取得報價...';
+          }
+        } catch (e) {}
+      }
+
+      // -------------------- 渲染 MAG7 --------------------
+      function renderStockList() {
+        try {
+          var box = document.getElementById('stockList');
+          if (!box) return;
+          var holdNum = 0;
+          var html = '';
+          for (var i = 0; i < MAG7_META.length; i++) {
+            var st = app.stocks[MAG7_META[i].sym];
+            if (!st) continue;
+            if (st.holding) holdNum++;
+            var chg = st.prevClose > 0 ? ((st.price - st.prevClose) / st.prevClose) * 100 : 0;
+            var chgCls = chg >= 0 ? 'price-up' : 'price-dn';
+            var lb = stateLabel(st.state);
+            var cls = 'stock-item';
+            if (st.sym === app.selected) cls += ' selected';
+            if (st.holding) cls += ' holding';
+            if (st.state === STATE_CODE.STOP && st.holding) cls += ' stopped';
+
+            html += '<div class="' + cls + '" data-sym="' + st.sym + '">' +
+              '<div class="stock-row">' +
+                '<div><span class="sym">' + st.sym + '</span><span class="sym-name">' + st.name + '</span></div>' +
+                '<span class="state-tag ' + lb.cls + '">' + lb.txt + '</span>' +
+              '</div>' +
+              '<div class="stock-row mono">' +
+                '<span style="font-weight:800;">$' + fmt2(st.price) + '</span>' +
+                '<span class="' + chgCls + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%</span>' +
+              '</div>' +
+              '<div class="stock-row" style="font-size:10px;color:var(--text-dim);">' +
+                '<span>關鍵 $' + fmt2(getKeyLevel(st)) + ' · 止蝕 $' + fmt2(getStopLine(st)) + '</span>' +
+                (st.holding ? '<span style="color:#93c5fd;font-weight:700;">⚡ 揸CALL</span>' : '') +
+              '</div>' +
+            '</div>';
+          }
+          box.innerHTML = html;
+          document.getElementById('holdCount').textContent = '持倉 ' + holdNum;
+
+          var items = box.querySelectorAll('.stock-item');
+          for (var j = 0; j < items.length; j++) {
+            items[j].onclick = function () {
+              app.selected = this.getAttribute('data-sym');
+              renderMag7();
+            };
+          }
+        } catch (e) {}
+      }
+
+      function renderMag7Header() {
+        try {
+          var st = app.stocks[app.selected];
+          if (!st) return;
+          var chg = st.prevClose > 0 ? ((st.price - st.prevClose) / st.prevClose) * 100 : 0;
+          var lb = stateLabel(st.state);
+
+          document.getElementById('selSym').textContent = st.sym;
+          document.getElementById('selName').textContent = st.name;
+          var tag = document.getElementById('selStateTag');
+          tag.textContent = lb.txt;
+          tag.className = 'state-tag ' + lb.cls;
+
+          document.getElementById('selPrice').textContent = '$' + fmt2(st.price);
+          var chgEl = document.getElementById('selChg');
+          chgEl.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
+          chgEl.className = chg >= 0 ? 'price-up' : 'price-dn';
+          document.getElementById('selStopTxt').textContent = '止蝕 $' + fmt2(getStopLine(st));
+
+          var holdBtn = document.getElementById('btnToggleHold');
+          if (st.holding) {
+            holdBtn.textContent = '⚡ 揸緊 CALL ✓';
+            holdBtn.className = 'btn-green';
+          } else {
+            holdBtn.textContent = '⚡ 標記揸緊 CALL';
+            holdBtn.className = 'btn-blue';
+          }
+
+          var kmBtns = document.querySelectorAll('.km-btn');
+          for (var i = 0; i < kmBtns.length; i++) {
+            var km = kmBtns[i].getAttribute('data-km');
+            if (km === st.keyMode) kmBtns[i].classList.add('active');
+            else kmBtns[i].classList.remove('active');
+          }
+
+          var inp = document.getElementById('inpManualKey');
+          if (document.activeElement !== inp) {
+            inp.value = fmt2(getKeyLevel(st));
+          }
+        } catch (e) {}
+      }
+
+      function drawMag7Canvas() {
+        try {
+          var wrap = document.getElementById('mag7Wrap');
+          var canvas = document.getElementById('mag7Canvas');
+          if (!wrap || !canvas) return;
+          var W = wrap.clientWidth;
+          var H = wrap.clientHeight;
+          if (W <= 0 || H <= 0) return;
+
+          var dpr = window.devicePixelRatio || 1;
+          canvas.width = Math.floor(W * dpr);
+          canvas.height = Math.floor(H * dpr);
+          var ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          ctx.fillStyle = '#090c12';
+          ctx.fillRect(0, 0, W, H);
+
+          var st = app.stocks[app.selected];
+          if (!st || !st.candles || !st.candles.length) return;
+
+          var padL = 8, padR = 58, padT = 18, padB = 18;
+          var cW = W - padL - padR;
+          var cH = H - padT - padB;
+          var list = st.candles;
+          var kl = getKeyLevel(st);
+          var sl = getStopLine(st);
+
+          var minP = Math.min(kl, sl);
+          var maxP = Math.max(kl, sl);
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].low < minP) minP = list[i].low;
+            if (list[i].high > maxP) maxP = list[i].high;
+          }
+          var span = maxP - minP;
+          if (span <= 0.01) span = maxP * 0.01 || 1;
+          minP -= span * 0.1;
+          maxP += span * 0.1;
+          span = maxP - minP;
+
+          function p2y(p) {
+            return padT + ((maxP - p) / span) * cH;
+          }
+
+          // 格線
+          ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+          ctx.lineWidth = 1;
+          ctx.font = '10px ui-monospace, monospace';
+          ctx.fillStyle = '#94a3b8';
+          for (var g = 0; g <= 4; g++) {
+            var gp = minP + (span / 4) * g;
+            var gy = p2y(gp);
+            ctx.beginPath();
+            ctx.moveTo(padL, gy);
+            ctx.lineTo(padL + cW, gy);
+            ctx.stroke();
+            ctx.fillText(gp.toFixed(2), padL + cW + 4, gy + 3);
+          }
+
+          // 關鍵位線 (青色虛線)
+          var yKL = p2y(kl);
+          ctx.save();
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padL, yKL);
+          ctx.lineTo(padL + cW, yKL);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillText('關鍵 ' + kl.toFixed(2), padL + 4, Math.max(12, yKL - 4));
+
+          // 止蝕線 (紅色實線)
+          var ySL = p2y(sl);
+          ctx.save();
+          ctx.strokeStyle = '#ff3b5c';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(padL, ySL);
+          ctx.lineTo(padL + cW, ySL);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#ff3b5c';
+          ctx.fillText('止蝕 ' + sl.toFixed(2), padL + 4, Math.min(H - 6, ySL + 11));
+
+          // K 線
+          var step = cW / Math.max(list.length, 1);
+          var bodyW = Math.max(3, Math.min(12, step * 0.65));
+          for (var k = 0; k < list.length; k++) {
+            var bar = list[k];
+            var x = padL + k * step + step * 0.5;
+            var up = bar.close >= bar.open;
+            var color = up ? '#00d26a' : '#ff3b5c';
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x, p2y(bar.high));
+            ctx.lineTo(x, p2y(bar.low));
+            ctx.stroke();
+            var topY = p2y(Math.max(bar.open, bar.close));
+            var botY = p2y(Math.min(bar.open, bar.close));
+            var bH = Math.max(1.5, botY - topY);
+            ctx.fillRect(x - bodyW / 2, topY, bodyW, bH);
+          }
+
+          // 現價標記
+          var yNow = p2y(st.price);
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(padL + cW + 1, yNow - 8, padR - 2, 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(st.price.toFixed(2), padL + cW + 4, yNow + 3);
+        } catch (e) {}
+      }
+
+      function renderMag7() {
+        renderStockList();
+        renderMag7Header();
+        if (app.page === 'MAG7') drawMag7Canvas();
+      }
+
+      // -------------------- 渲染恆指 1H & 同步 MACD --------------------
+      function calcEMA(values, period) {
+        var k = 2 / (period + 1);
+        var out = [];
+        for (var i = 0; i < values.length; i++) {
+          if (i === 0) out.push(values[0]);
+          else out.push(values[i] * k + out[i - 1] * (1 - k));
+        }
+        return out;
+      }
+
+      function renderHsi() {
+        try {
+          var isLong = app.hsi.dir === 'LONG';
+          var stopPt = isLong ? app.hsi.keyLevel - 60 : app.hsi.keyLevel + 60;
+          document.getElementById('hsiPrice').textContent = String(Math.round(app.hsi.price));
+          var dirEl = document.getElementById('hsiDirTxt');
+          dirEl.textContent = isLong ? '🐂 好倉防守' : '🐻 淡倉防守';
+          dirEl.style.color = isLong ? 'var(--bull)' : 'var(--bear)';
+          document.getElementById('hsiStopTxt').textContent = '止蝕 ' + Math.round(stopPt);
+
+          document.getElementById('btnHsiLong').classList.toggle('active', isLong);
+          document.getElementById('btnHsiShort').classList.toggle('active', !isLong);
+
+          var broken = isLong ? (app.hsi.price < stopPt) : (app.hsi.price > stopPt);
+          var tag = document.getElementById('hsiStateTag');
+          if (broken) {
+            tag.textContent = '🔴 破位止蝕';
+            tag.className = 'state-tag tag-stop';
+          } else {
+            tag.textContent = '監測中';
+            tag.className = 'state-tag tag-wait';
+          }
+
+          if (app.page === 'HSI') {
+            drawHsiChart(stopPt);
+            drawMacdChart();
+          }
+        } catch (e) {}
+      }
+
+      function drawHsiChart(stopPt) {
+        try {
+          var wrap = document.getElementById('hsiWrap');
+          var canvas = document.getElementById('hsiCanvas');
+          if (!wrap || !canvas) return;
+          var W = wrap.clientWidth;
+          var H = wrap.clientHeight;
+          if (W <= 0 || H <= 0) return;
+
+          var dpr = window.devicePixelRatio || 1;
+          canvas.width = Math.floor(W * dpr);
+          canvas.height = Math.floor(H * dpr);
+          var ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          ctx.fillStyle = '#090c12';
+          ctx.fillRect(0, 0, W, H);
+
+          var list = app.hsi.candles;
+          var padL = 8, padR = 56, padT = 18, padB = 18;
+          var cW = W - padL - padR;
+          var cH = H - padT - padB;
+          var minP = Math.min(app.hsi.keyLevel, stopPt);
+          var maxP = Math.max(app.hsi.keyLevel, stopPt);
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].low < minP) minP = list[i].low;
+            if (list[i].high > maxP) maxP = list[i].high;
+          }
+          var span = maxP - minP || 100;
+          minP -= span * 0.08;
+          maxP += span * 0.08;
+          span = maxP - minP;
+
+          function p2y(p) {
+            return padT + ((maxP - p) / span) * cH;
+          }
+
+          ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+          ctx.font = '10px ui-monospace, monospace';
+          ctx.fillStyle = '#94a3b8';
+          for (var g = 0; g <= 4; g++) {
+            var gp = minP + (span / 4) * g;
+            var gy = p2y(gp);
+            ctx.beginPath();
+            ctx.moveTo(padL, gy);
+            ctx.lineTo(padL + cW, gy);
+            ctx.stroke();
+            ctx.fillText(Math.round(gp), padL + cW + 4, gy + 3);
+          }
+
+          // 關鍵位與止蝕線
+          var yKL = p2y(app.hsi.keyLevel);
+          ctx.save();
+          ctx.strokeStyle = '#22d3ee';
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padL, yKL);
+          ctx.lineTo(padL + cW, yKL);
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillText('關鍵 ' + Math.round(app.hsi.keyLevel), padL + 4, Math.max(12, yKL - 4));
+
+          var ySL = p2y(stopPt);
+          ctx.strokeStyle = '#ff3b5c';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(padL, ySL);
+          ctx.lineTo(padL + cW, ySL);
+          ctx.stroke();
+          ctx.fillStyle = '#ff3b5c';
+          ctx.fillText('止蝕 ' + Math.round(stopPt), padL + 4, Math.min(H - 6, ySL + 11));
+
+          // K 線
+          var step = cW / Math.max(list.length, 1);
+          var bodyW = Math.max(3, Math.min(10, step * 0.65));
+          for (var k = 0; k < list.length; k++) {
+            var bar = list[k];
+            var x = padL + k * step + step * 0.5;
+            var color = bar.close >= bar.open ? '#00d26a' : '#ff3b5c';
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x, p2y(bar.high));
+            ctx.lineTo(x, p2y(bar.low));
+            ctx.stroke();
+            var topY = p2y(Math.max(bar.open, bar.close));
+            var botY = p2y(Math.min(bar.open, bar.close));
+            ctx.fillRect(x - bodyW / 2, topY, bodyW, Math.max(1.5, botY - topY));
+          }
+        } catch (e) {}
+      }
+
+      function drawMacdChart() {
+        try {
+          var wrap = document.getElementById('macdWrap');
+          var canvas = document.getElementById('macdCanvas');
+          if (!wrap || !canvas) return;
+          var W = wrap.clientWidth;
+          var H = wrap.clientHeight;
+          if (W <= 0 || H <= 0) return;
+
+          var dpr = window.devicePixelRatio || 1;
+          canvas.width = Math.floor(W * dpr);
+          canvas.height = Math.floor(H * dpr);
+          var ctx = canvas.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          ctx.fillStyle = '#090c12';
+          ctx.fillRect(0, 0, W, H);
+
+          var list = app.hsi.candles;
+          var closes = [];
+          for (var i = 0; i < list.length; i++) closes.push(list[i].close);
+          var ema12 = calcEMA(closes, 12);
+          var ema26 = calcEMA(closes, 26);
+          var dif = [];
+          for (var j = 0; j < closes.length; j++) dif.push(ema12[j] - ema26[j]);
+          var dea = calcEMA(dif, 9);
+          var macd = [];
+          var maxAbs = 10;
+          for (var m = 0; m < closes.length; m++) {
+            var v = (dif[m] - dea[m]) * 2;
+            macd.push(v);
+            if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
+            if (Math.abs(dif[m]) > maxAbs) maxAbs = Math.abs(dif[m]);
+            if (Math.abs(dea[m]) > maxAbs) maxAbs = Math.abs(dea[m]);
+          }
+
+          var padL = 8, padR = 56, padT = 16, padB = 10;
+          var cW = W - padL - padR;
+          var cH = H - padT - padB;
+          var midY = padT + cH / 2;
+          function v2y(val) {
+            return midY - (val / maxAbs) * (cH * 0.45);
+          }
+
+          // 標籤
+          ctx.font = '10px ui-monospace, monospace';
+          var lastIdx = closes.length - 1;
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillText('MACD(12,26,9) DIF:' + dif[lastIdx].toFixed(1), padL, 11);
+          ctx.fillStyle = '#22d3ee';
+          ctx.fillText('DEA:' + dea[lastIdx].toFixed(1), padL + 150, 11);
+
+          // 柱狀圖
+          var step = cW / Math.max(list.length, 1);
+          var barW = Math.max(2, step * 0.55);
+          for (var k = 0; k < macd.length; k++) {
+            var x = padL + k * step + step * 0.5;
+            var y = v2y(macd[k]);
+            ctx.fillStyle = macd[k] >= 0 ? 'rgba(0,210,106,0.75)' : 'rgba(255,59,92,0.75)';
+            ctx.fillRect(x - barW / 2, Math.min(midY, y), barW, Math.max(1, Math.abs(y - midY)));
+          }
+
+          // DIF 與 DEA 線
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.beginPath();
+          for (var d = 0; d < dif.length; d++) {
+            var dx = padL + d * step + step * 0.5;
+            if (d === 0) ctx.moveTo(dx, v2y(dif[d]));
+            else ctx.lineTo(dx, v2y(dif[d]));
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = '#22d3ee';
+          ctx.beginPath();
+          for (var e = 0; e < dea.length; e++) {
+            var ex = padL + e * step + step * 0.5;
+            if (e === 0) ctx.moveTo(ex, v2y(dea[e]));
+            else ctx.lineTo(ex, v2y(dea[e]));
+          }
+          ctx.stroke();
+        } catch (e) {}
+      }
+
+      // -------------------- Finnhub REST + WS --------------------
+      function stopFeeds() {
+        if (app.restTimer) { clearInterval(app.restTimer); app.restTimer = null; }
+        if (app.simTimer) { clearInterval(app.simTimer); app.simTimer = null; }
+        if (app.ws) {
+          try { app.ws.onclose = null; app.ws.close(); } catch (e) {}
+          app.ws = null;
+        }
+        app.wsConnected = false;
+      }
+
+      function applyRealQuote(sym, q) {
+        var st = app.stocks[sym];
+        if (!st || !q || typeof q.c !== 'number' || q.c <= 0) return;
+        var price = Number(q.c.toFixed(2));
+        st.price = price;
+        if (typeof q.pc === 'number' && q.pc > 0) {
+          st.prevClose = Number(q.pc.toFixed(2));
+        }
+        if (!st.realSynced) {
+          st.realSynced = true;
+          var h = (typeof q.h === 'number' && q.h > 0) ? Number(q.h.toFixed(2)) : Number((price * 1.003).toFixed(2));
+          st.pmh = h;
+          st.orb1 = h;
+          if (st.keyMode !== 'MANUAL') st.manualKey = h;
+          var lastBar = st.candles[st.candles.length - 1];
+          if (lastBar) {
+            lastBar.open = price;
+            lastBar.high = Math.max(price, h);
+            lastBar.low = (typeof q.l === 'number' && q.l > 0) ? Number(q.l.toFixed(2)) : price;
+            lastBar.close = price;
+          }
+        } else {
+          var last = st.candles[st.candles.length - 1];
+          if (last) {
+            last.close = price;
+            if (price > last.high) last.high = price;
+            if (price < last.low) last.low = price;
+          }
+          evaluateStock(st);
+        }
+      }
+
+      function fetchAllQuotes() {
+        if (app.mode !== 'FINNHUB' || !app.apiKey) return;
+        var key = encodeURIComponent(app.apiKey);
+        var i;
+        var okAny = false;
+        var jobs = [];
+        for (i = 0; i < MAG7_META.length; i++) {
+          (function (sym) {
+            var p = fetch('https://finnhub.io/api/v1/quote?symbol=' + sym + '&token=' + key)
+              .then(function (res) {
+                app.lastRestStatus = res.status;
+                if (!res.ok) return null;
+                return res.json();
+              })
+              .then(function (data) {
+                if (data && typeof data.c === 'number' && data.c > 0) {
+                  okAny = true;
+                  applyRealQuote(sym, data);
+                }
+              })
+              .catch(function () {});
+            jobs.push(p);
+          })(MAG7_META[i].sym);
         }
 
-        app.stocks[m.sym] = {
-          sym: m.sym,
-          name: m.name,
-          prevClose: Number((m.base * 0.995).toFixed(2)),
-          lastPrice: candles.length ? candles[candles.length - 1].close : m.base,
-          dayOpen: null,
-          dayHigh: null,
-          dayLow: null,
-          realSynced: false,
-          hasLiveTicks: false,
-          pmh: pmh,
-          orb1: orb1,
-          orb5: orb5,
-          keyMode: prevSaved.keyMode || 'PMH',
-          manualKey: prevSaved.manualKey || pmh,
-          holding: Boolean(prevSaved.holding),
-          entryPrice: prevSaved.entryPrice || null,
-          retestLow: null,
-          state: ST.WAIT,
-          prevState: ST.WAIT,
-          stopReason: '',
-          preWarnSent: false,
-          candles: candles
-        };
-      });
-    }
-<!-- ... existing code ... -->
-    function drawMag7Chart() {
-      try {
-        var st = app.stocks[app.selected];
-        if (!st) return;
-        var W = kWrap.clientWidth, H = kWrap.clientHeight;
-        if (W <= 0 || H <= 0) return;
+        if (typeof Promise !== 'undefined' && Promise.all) {
+          Promise.all(jobs).then(function () {
+            if (okAny) {
+              app.restSynced = true;
+              app.lastRestStatus = 200;
+              app.lastSyncTime = nowHKT();
+            }
+            updateSourceBadge();
+            renderMag7();
+          }).catch(function () {});
+        }
+      }
 
-        kCtx.fillStyle = '#090c12';
-        kCtx.fillRect(0, 0, W, H);
+      function connectFinnhubWS() {
+        if (app.mode !== 'FINNHUB' || !app.apiKey) return;
+        try {
+          var ws = new WebSocket('wss://ws.finnhub.io?token=' + encodeURIComponent(app.apiKey));
+          app.ws = ws;
+          ws.onopen = function () {
+            app.wsConnected = true;
+            updateSourceBadge();
+            for (var i = 0; i < MAG7_META.length; i++) {
+              try { ws.send(JSON.stringify({ type: 'subscribe', symbol: MAG7_META[i].sym })); } catch (e) {}
+            }
+          };
+          ws.onmessage = function (ev) {
+            try {
+              var msg = JSON.parse(ev.data);
+              if (msg && msg.type === 'trade' && msg.data && msg.data.length) {
+                for (var i = 0; i < msg.data.length; i++) {
+                  var t = msg.data[i];
+                  var st = app.stocks[t.s];
+                  if (st && typeof t.p === 'number' && t.p > 0) {
+                    var price = Number(t.p.toFixed(2));
+                    st.price = price;
+                    var last = st.candles[st.candles.length - 1];
+                    if (last) {
+                      last.close = price;
+                      if (price > last.high) last.high = price;
+                      if (price < last.low) last.low = price;
+                    }
+                    evaluateStock(st);
+                  }
+                }
+                renderMag7();
+              }
+            } catch (e) {}
+          };
+          ws.onclose = function () {
+            app.wsConnected = false;
+            updateSourceBadge();
+          };
+          ws.onerror = function () {
+            app.wsConnected = false;
+            updateSourceBadge();
+          };
+        } catch (e) {}
+      }
 
-        if (!st.candles.length) {
-          kCtx.fillStyle = '#94a3b8';
-          kCtx.font = '12px sans-serif';
-          kCtx.textAlign = 'center';
-          kCtx.fillText('正在向 Finnhub 同步 ' + st.sym + ' 真實報價...', W / 2, H / 2);
-          kCtx.textAlign = 'left';
+      function startSimFeed() {
+        stopFeeds();
+        updateSourceBadge();
+        app.simTimer = setInterval(function () {
+          for (var i = 0; i < MAG7_META.length; i++) {
+            var st = app.stocks[MAG7_META[i].sym];
+            var delta = (Math.random() - 0.485) * st.price * 0.0018;
+            var np = Number((st.price + delta).toFixed(2));
+            st.price = np;
+            var last = st.candles[st.candles.length - 1];
+            if (last) {
+              last.close = np;
+              if (np > last.high) last.high = np;
+              if (np < last.low) last.low = np;
+            }
+            evaluateStock(st);
+          }
+          renderMag7();
+        }, 1200);
+      }
+
+      function startActiveFeed() {
+        stopFeeds();
+        updateSourceBadge();
+        if (app.mode === 'SIM') {
+          startSimFeed();
           return;
         }
-
-        var padL = 6, padR = 64, padT = 22, padB = 22;
-<!-- ... existing code ... -->
-        var kl = getKeyLevel(st);
-        var tol = kl * (app.risk.tolPct / 100);
-        var sl = getStopLine(st);
-
-        var minP = Math.min(kl - tol, sl);
-        var maxP = Math.max(kl + tol, sl);
-        if (st.realSynced && st.prevClose) {
-          minP = Math.min(minP, st.prevClose);
-          maxP = Math.max(maxP, st.prevClose);
-        }
-        if (st.realSynced && st.dayHigh && st.dayLow) {
-          minP = Math.min(minP, st.dayLow);
-          maxP = Math.max(maxP, st.dayHigh);
-        }
-        if (st.holding && st.entryPrice) {
-<!-- ... existing code ... -->
-        // 關鍵位虛線
-        var yKL = p2y(kl);
-        kCtx.save(); kCtx.strokeStyle = '#22d3ee'; kCtx.lineWidth = 1.4; kCtx.setLineDash([5, 4]);
-        kCtx.beginPath(); kCtx.moveTo(padL, yKL); kCtx.lineTo(padL + cW, yKL); kCtx.stroke(); kCtx.restore();
-
-        // 真實昨收參考線（Finnhub Live 模式）
-        if (st.realSynced && st.prevClose) {
-          var yPC = p2y(st.prevClose);
-          kCtx.save(); kCtx.strokeStyle = 'rgba(148,163,184,0.5)'; kCtx.lineWidth = 1; kCtx.setLineDash([2, 4]);
-          kCtx.beginPath(); kCtx.moveTo(padL, yPC); kCtx.lineTo(padL + cW, yPC); kCtx.stroke(); kCtx.restore();
-          kCtx.fillStyle = '#94a3b8';
-          kCtx.fillText('昨收 ' + fmtNum(st.prevClose), padL + 4, yPC - 3);
-        }
-
-        // 開市前／尚無實時 Tick 提示橫條
-        if (app.dataMode === 'FINNHUB' && st.realSynced && !st.hasLiveTicks) {
-          kCtx.fillStyle = 'rgba(59,130,246,0.18)';
-          drawRoundRect(kCtx, padL + 4, 4, Math.min(cW - 8, 315), 17, 4);
-          kCtx.fill();
-          kCtx.fillStyle = '#93c5fd';
-          kCtx.font = '10px sans-serif';
-          kCtx.fillText('已同步真實報價，正股開市將逐秒繪製 1m K 線', padL + 10, 15.5);
-          kCtx.font = '10px ui-monospace, monospace';
-        }
-<!-- ... existing code ... -->
-    // --------------------------------------------------------------------------
-    // 9. 模擬行情引擎 + Finnhub (REST + WS 雙保險) / 富途 OpenD WebSocket
-    // --------------------------------------------------------------------------
-    function syncSimControlsVisibility() {
-      var isSim = (app.dataMode === 'SIM');
-      document.getElementById('simControlsWrap').classList.toggle('hidden', !isSim);
-      document.getElementById('btnRefreshReal').classList.toggle('hidden', app.dataMode !== 'FINNHUB');
-      if (!isSim) {
-        app.simPlaying = false;
-        if (app.simTimer) { clearInterval(app.simTimer); app.simTimer = null; }
-      }
-    }
-
-    var simTickCount = 0;
-    function restartSimLoop() {
-      if (app.simTimer) { clearInterval(app.simTimer); app.simTimer = null; }
-      if (app.dataMode !== 'SIM') return;
-      app.simTimer = setInterval(function () {
-        if (!app.simPlaying || app.dataMode !== 'SIM') return;
-        simTickCount++;
-<!-- ... existing code ... -->
-    function disconnectWS() {
-      if (app.wsReconnectTimer) { clearTimeout(app.wsReconnectTimer); app.wsReconnectTimer = null; }
-      if (app.pingTimer) { clearInterval(app.pingTimer); app.pingTimer = null; }
-      if (app.restPollTimer) { clearInterval(app.restPollTimer); app.restPollTimer = null; }
-      if (app.ws) {
-        try { app.ws.onclose = null; app.ws.close(); } catch (e) {}
-        app.ws = null;
-      }
-      app.wsState = 'CLOSED';
-    }
-
-    function updateDiagLog(extraLine) {
-      var box = document.getElementById('apiDiagLog');
-      if (!box) return;
-      var tsla = app.stocks['TSLA'];
-      var tslaStr = tsla && tsla.realSynced ? ('$' + fmtNum(tsla.lastPrice) + ' (昨收 $' + fmtNum(tsla.prevClose) + ')') : '尚未同步';
-      var lines = [
-        'TSLA 實測價：' + tslaStr,
-        'WS 狀態：' + app.wsState + ' (Code: ' + app.wsLastCode + ') · 收到 Tick：' + app.wsTickCount,
-        'REST 狀態：HTTP ' + (app.restLastCode || '--') + ' · 最後更新 HKT：' + app.restLastHKT
-      ];
-      if (extraLine) lines.push('備註：' + extraLine);
-      box.textContent = lines.join('\n');
-    }
-
-    function refreshFinnhubStatusBadge() {
-      if (app.dataMode !== 'FINNHUB') return;
-      if (app.restLastCode === 401 || app.restLastCode === 403) {
-        updateSourceBadge('ERR', 'API Key 無效 (401)');
-      } else if (app.restLastCode === 429) {
-        updateSourceBadge('CONNECTING', '請求過頻 (429) 降速中');
-      } else if (app.restOk && app.wsState === 'OPEN') {
-        updateSourceBadge('LIVE', 'Finnhub 實時 (WS+REST)');
-      } else if (app.restOk) {
-        updateSourceBadge('CONNECTING', 'Finnhub 實價同步 (REST備援)');
-      } else {
-        updateSourceBadge('ERR', 'Finnhub 連線中...');
-      }
-    }
-
-    function applyRestQuote(sym, q) {
-      var st = app.stocks[sym];
-      if (!st || !q || typeof q.c !== 'number' || q.c <= 0) return;
-      var c = Number(q.c.toFixed(2));
-      var pc = (typeof q.pc === 'number' && q.pc > 0) ? Number(q.pc.toFixed(2)) : st.prevClose;
-      var o = (typeof q.o === 'number' && q.o > 0) ? Number(q.o.toFixed(2)) : c;
-      var h = (typeof q.h === 'number' && q.h > 0) ? Number(q.h.toFixed(2)) : Math.max(o, c);
-      var l = (typeof q.l === 'number' && q.l > 0) ? Number(q.l.toFixed(2)) : Math.min(o, c);
-      var tsMin = Math.floor(((q.t && q.t > 1000000000) ? q.t * 1000 : Date.now()) / 60000) * 60;
-
-      var firstReal = !st.realSynced;
-      st.realSynced = true;
-      st.lastPrice = c;
-      st.prevClose = pc;
-      st.dayOpen = o;
-      st.dayHigh = h;
-      st.dayLow = l;
-
-      if (firstReal) {
-        st.pmh = h;
-        st.orb1 = h;
-        st.orb5 = h;
-        if (st.keyMode !== 'MANUAL') st.manualKey = h;
-        st.state = ST.WAIT;
-        st.retestLow = null;
-        // 以真實報價重置起點 K 線，絕不混入假模擬價格
-        st.candles = [{
-          time: tsMin, open: o, high: h, low: l, close: c, volume: 100, vwap: Number(((h + l + c) / 3).toFixed(2)), marker: null
-        }];
-      } else {
-        var last = st.candles[st.candles.length - 1];
-        if (!last || tsMin > last.time) {
-          st.candles.push({
-            time: tsMin, open: c, high: c, low: c, close: c, volume: 100, vwap: c, marker: null
-          });
-          if (st.candles.length > 150) st.candles.shift();
-        } else {
-          last.close = c;
-          if (c > last.high) last.high = c;
-          if (c < last.low) last.low = c;
-        }
-      }
-    }
-
-    function fetchFinnhubRestAll(isManual) {
-      if (!app.finnhubKey) return Promise.resolve();
-      var key = encodeURIComponent(app.finnhubKey);
-      var anyOk = false;
-      var hit401 = false;
-      var hit429 = false;
-
-      var jobs = MAG7_META.map(function (m) {
-        return fetch('https://finnhub.io/api/v1/quote?symbol=' + m.sym + '&token=' + key)
-          .then(function (res) {
-            app.restLastCode = res.status;
-            if (res.status === 401 || res.status === 403) { hit401 = true; return null; }
-            if (res.status === 429) { hit429 = true; return null; }
-            if (!res.ok) return null;
-            return res.json();
-          })
-          .then(function (data) {
-            if (data && typeof data.c === 'number' && data.c > 0) {
-              anyOk = true;
-              applyRestQuote(m.sym, data);
-            }
-          })
-          .catch(function () {});
-      });
-
-      return Promise.all(jobs).then(function () {
-        if (hit401) {
-          app.restOk = false;
-          app.restLastCode = 401;
-          document.getElementById('finnhubStatusTxt').textContent = '狀態：🔴 API Key 無效 (HTTP 401)，請檢查金鑰';
-        } else if (hit429) {
-          app.restLastCode = 429;
-          app.restPollMs = 30000;
-          restartRestPoller();
-          document.getElementById('finnhubStatusTxt').textContent = '狀態：🟠 請求過頻 (429)，已自動降速至每 30 秒刷新';
-        } else if (anyOk) {
-          app.restOk = true;
-          app.restLastCode = 200;
-          app.restLastHKT = fmtHM(Math.floor(Date.now() / 1000), 'Asia/Hong_Kong') + ':' + String(new Date().getSeconds()).padStart(2, '0');
-          document.getElementById('finnhubStatusTxt').textContent = '狀態：✅ 已同步七雄真實報價（HKT ' + app.restLastHKT + '）';
-        }
-        refreshFinnhubStatusBadge();
-        updateDiagLog(isManual ? '已手動刷新七雄實價' : '');
-        if (app.activePage === 'MAG7') renderAll();
-      });
-    }
-
-    function restartRestPoller() {
-      if (app.restPollTimer) { clearInterval(app.restPollTimer); app.restPollTimer = null; }
-      if (app.dataMode !== 'FINNHUB') return;
-      app.restPollTimer = setInterval(function () {
-        if (app.dataMode === 'FINNHUB') fetchFinnhubRestAll(false);
-      }, app.restPollMs);
-    }
-
-    function connectFinnhub() {
-      disconnectWS();
-      syncSimControlsVisibility();
-      if (!app.finnhubKey) {
-        updateSourceBadge('ERR', '未填 API Key');
-        showToast('INFO', '請輸入 API Key', '請先貼上您的 Finnhub API Key');
-        return;
+        fetchAllQuotes();
+        app.restTimer = setInterval(fetchAllQuotes, 15000);
+        connectFinnhubWS();
       }
 
-      // 1. 立即拉取 REST 真實報價 + 啟動 15 秒備援輪詢
-      app.restPollMs = 15000;
-      fetchFinnhubRestAll(false);
-      restartRestPoller();
-
-      // 2. 同時建立 Finnhub WebSocket 實時成交連線
-      app.wsState = 'CONNECTING';
-      refreshFinnhubStatusBadge();
-      try {
-        var ws = new WebSocket('wss://ws.finnhub.io?token=' + encodeURIComponent(app.finnhubKey));
-        app.ws = ws;
-        ws.onopen = function () {
-          app.wsState = 'OPEN';
-          app.wsLastCode = '101 OK';
-          refreshFinnhubStatusBadge();
-          updateDiagLog('WS 已連線並訂閱七雄');
-          MAG7_META.forEach(function (m) {
-            try { ws.send(JSON.stringify({ type: 'subscribe', symbol: m.sym })); } catch (e) {}
-          });
+      // -------------------- 事件綁定 --------------------
+      function bindEvents() {
+        document.getElementById('tabMag7').onclick = function () {
+          app.page = 'MAG7';
+          document.getElementById('tabMag7').classList.add('active');
+          document.getElementById('tabHsi').classList.remove('active');
+          document.getElementById('pageMag7').classList.remove('hidden');
+          document.getElementById('pageHsi').classList.add('hidden');
+          renderMag7();
         };
-        ws.onmessage = function (ev) {
+
+        document.getElementById('tabHsi').onclick = function () {
+          app.page = 'HSI';
+          document.getElementById('tabHsi').classList.add('active');
+          document.getElementById('tabMag7').classList.remove('active');
+          document.getElementById('pageHsi').classList.remove('hidden');
+          document.getElementById('pageMag7').classList.add('hidden');
+          renderHsi();
+        };
+
+        document.getElementById('btnRefresh').onclick = function () {
+          ensureAudio();
+          fetchAllQuotes();
+        };
+
+        document.getElementById('btnSourceBadge').onclick = function () {
+          document.getElementById('apiModal').classList.remove('hidden');
+        };
+        document.getElementById('btnOpenModal').onclick = function () {
+          document.getElementById('apiModal').classList.remove('hidden');
+        };
+        document.getElementById('btnCloseModal').onclick = function () {
+          document.getElementById('apiModal').classList.add('hidden');
+        };
+
+        document.getElementById('btnSound').onclick = function () {
+          app.soundOn = !app.soundOn;
+          ensureAudio();
+          this.textContent = app.soundOn ? '🔊 音效開' : '🔇 音效關';
+          this.className = app.soundOn ? 'tool-btn btn-green' : 'tool-btn';
+          saveCache();
+        };
+
+        document.getElementById('btnWake').onclick = function () {
+          var btn = this;
           try {
-            var msg = JSON.parse(ev.data);
-            if (msg.type === 'trade' && Array.isArray(msg.data)) {
-              app.wsTickCount += msg.data.length;
-              msg.data.forEach(function (t) {
-                var st = app.stocks[t.s];
-                if (!st || typeof t.p !== 'number') return;
-                var p = Number(t.p.toFixed(2));
-                var minTs = Math.floor((t.t || Date.now()) / 60000) * 60;
-                var last = st.candles[st.candles.length - 1];
-                st.lastPrice = p;
-                st.realSynced = true;
-                st.hasLiveTicks = true;
-                if (last && minTs === last.time) {
-                  last.close = p;
-                  if (p > last.high) last.high = p;
-                  if (p < last.low) last.low = p;
-                  last.volume += (t.v || 1);
-                  evaluateStock(st, false);
-                } else {
-                  if (last) evaluateStock(st, true);
-                  st.candles.push({ time: minTs, open: p, high: p, low: p, close: p, volume: t.v || 1, vwap: p, marker: null });
-                  if (st.candles.length > 150) st.candles.shift();
-                }
-              });
-              if (app.activePage === 'MAG7') renderAll();
+            if (navigator.wakeLock && navigator.wakeLock.request) {
+              navigator.wakeLock.request('screen').then(function (lock) {
+                app.wakeLockObj = lock;
+                btn.textContent = '☀️ 已鎖定防休眠';
+                btn.className = 'tool-btn btn-blue';
+              }).catch(function () {});
+            } else {
+              btn.textContent = '☀️ 裝置不支援';
             }
           } catch (e) {}
         };
-        ws.onclose = function (ev) {
-          app.wsState = 'CLOSED';
-          app.wsLastCode = ev && ev.code ? String(ev.code) : 'CLOSED';
-          refreshFinnhubStatusBadge();
-          updateDiagLog('WS 已斷線，3秒後重連（REST 備援持續運作）');
-          if (app.dataMode === 'FINNHUB') {
-            app.wsReconnectTimer = setTimeout(function () {
-              if (app.dataMode === 'FINNHUB') connectFinnhubWSOnly();
-            }, 3000);
+
+        // 橫幅操作
+        document.getElementById('btnAcceptCall').onclick = function () {
+          if (app.activeAlertSym && app.stocks[app.activeAlertSym]) {
+            app.stocks[app.activeAlertSym].holding = true;
+            saveCache();
+            renderMag7();
+          }
+          document.getElementById('buyBanner').classList.add('hidden');
+        };
+        document.getElementById('btnCloseBuy').onclick = function () {
+          document.getElementById('buyBanner').classList.add('hidden');
+        };
+        document.getElementById('btnAckStop').onclick = function () {
+          if (app.activeAlertSym && app.stocks[app.activeAlertSym]) {
+            app.stocks[app.activeAlertSym].holding = false;
+            app.stocks[app.activeAlertSym].state = STATE_CODE.WAIT;
+            app.stocks[app.activeAlertSym].retested = false;
+            saveCache();
+            renderMag7();
+          }
+          clearAlerts();
+        };
+        document.getElementById('btnMuteStop').onclick = function () {
+          stopSiren();
+        };
+
+        // 標記揸緊 CALL / 重置結構
+        document.getElementById('btnToggleHold').onclick = function () {
+          var st = app.stocks[app.selected];
+          st.holding = !st.holding;
+          saveCache();
+          renderMag7();
+        };
+        document.getElementById('btnResetState').onclick = function () {
+          var st = app.stocks[app.selected];
+          st.state = STATE_CODE.WAIT;
+          st.retested = false;
+          renderMag7();
+        };
+
+        // 關鍵位模式
+        var kmBtns = document.querySelectorAll('.km-btn');
+        for (var i = 0; i < kmBtns.length; i++) {
+          kmBtns[i].onclick = function () {
+            var st = app.stocks[app.selected];
+            st.keyMode = this.getAttribute('data-km');
+            saveCache();
+            renderMag7();
+          };
+        }
+
+        document.getElementById('btnLockKey').onclick = function () {
+          var val = parseFloat(document.getElementById('inpManualKey').value);
+          if (!isNaN(val) && val > 0) {
+            var st = app.stocks[app.selected];
+            st.keyMode = 'MANUAL';
+            st.manualKey = Number(val.toFixed(2));
+            saveCache();
+            renderMag7();
           }
         };
-      } catch (e) {
-        app.wsState = 'CLOSED';
-        refreshFinnhubStatusBadge();
-      }
-    }
 
-    function connectFinnhubWSOnly() {
-      if (app.ws) { try { app.ws.onclose = null; app.ws.close(); } catch (e) {} app.ws = null; }
-      app.wsState = 'CONNECTING';
-      refreshFinnhubStatusBadge();
-      try {
-        var ws = new WebSocket('wss://ws.finnhub.io?token=' + encodeURIComponent(app.finnhubKey));
-        app.ws = ws;
-        ws.onopen = function () {
-          app.wsState = 'OPEN';
-          app.wsLastCode = '101 OK';
-          refreshFinnhubStatusBadge();
-          MAG7_META.forEach(function (m) {
-            try { ws.send(JSON.stringify({ type: 'subscribe', symbol: m.sym })); } catch (e) {}
-          });
+        document.getElementById('inpTol').onchange = function () {
+          var v = parseFloat(this.value);
+          if (!isNaN(v) && v >= 0.05) { app.tolPct = v; saveCache(); renderMag7(); }
         };
-        ws.onmessage = function (ev) {
-          try {
-            var msg = JSON.parse(ev.data);
-            if (msg.type === 'trade' && Array.isArray(msg.data)) {
-              app.wsTickCount += msg.data.length;
-              msg.data.forEach(function (t) {
-                var st = app.stocks[t.s];
-                if (!st || typeof t.p !== 'number') return;
-                var p = Number(t.p.toFixed(2));
-                var minTs = Math.floor((t.t || Date.now()) / 60000) * 60;
-                var last = st.candles[st.candles.length - 1];
-                st.lastPrice = p; st.realSynced = true; st.hasLiveTicks = true;
-                if (last && minTs === last.time) {
-                  last.close = p;
-                  if (p > last.high) last.high = p;
-                  if (p < last.low) last.low = p;
-                  last.volume += (t.v || 1);
-                  evaluateStock(st, false);
-                } else {
-                  if (last) evaluateStock(st, true);
-                  st.candles.push({ time: minTs, open: p, high: p, low: p, close: p, volume: t.v || 1, vwap: p, marker: null });
-                  if (st.candles.length > 150) st.candles.shift();
-                }
-              });
-              if (app.activePage === 'MAG7') renderAll();
+        document.getElementById('inpBuf').onchange = function () {
+          var v = parseFloat(this.value);
+          if (!isNaN(v) && v >= 0.05) { app.bufPct = v; saveCache(); renderMag7(); }
+        };
+
+        // 演練測試（不改動真實價格）
+        document.getElementById('btnTestBuy').onclick = function () {
+          ensureAudio();
+          var st = app.stocks[app.selected];
+          var txt = '[演練] 現價 $' + fmt2(st.price) + ' · 止蝕 $' + fmt2(getStopLine(st));
+          showBuyBanner(st.sym, txt);
+          addLog(st.sym, '🟢 [演練] 回測買入 CALL', txt);
+        };
+        document.getElementById('btnTestStop').onclick = function () {
+          ensureAudio();
+          var st = app.stocks[app.selected];
+          var txt = '[演練] 現價模擬破位 · 止蝕線 $' + fmt2(getStopLine(st));
+          showStopBanner(st.sym, txt);
+          addLog(st.sym, '🔴 [演練] 破位止蝕', txt);
+        };
+        document.getElementById('btnTestReset').onclick = function () {
+          clearAlerts();
+        };
+        document.getElementById('btnClearLogs').onclick = function () {
+          app.logs = [];
+          renderLogs();
+        };
+
+        // 恆指控制
+        document.getElementById('btnHsiLong').onclick = function () {
+          app.hsi.dir = 'LONG'; saveCache(); renderHsi();
+        };
+        document.getElementById('btnHsiShort').onclick = function () {
+          app.hsi.dir = 'SHORT'; saveCache(); renderHsi();
+        };
+        document.getElementById('btnHsiApplyPrice').onclick = function () {
+          var v = parseFloat(document.getElementById('inpHsiPrice').value);
+          if (!isNaN(v) && v > 0) {
+            app.hsi.price = v;
+            var last = app.hsi.candles[app.hsi.candles.length - 1];
+            if (last) {
+              last.close = v;
+              if (v > last.high) last.high = v;
+              if (v < last.low) last.low = v;
             }
-          } catch (e) {}
-        };
-        ws.onclose = function (ev) {
-          app.wsState = 'CLOSED';
-          app.wsLastCode = ev && ev.code ? String(ev.code) : 'CLOSED';
-          refreshFinnhubStatusBadge();
-          if (app.dataMode === 'FINNHUB') {
-            app.wsReconnectTimer = setTimeout(connectFinnhubWSOnly, 5000);
+            renderHsi();
           }
         };
-      } catch (e) {}
-    }
+        document.getElementById('btnHsiApplyKey').onclick = function () {
+          var v = parseFloat(document.getElementById('inpHsiKey').value);
+          if (!isNaN(v) && v > 0) {
+            app.hsi.keyLevel = v;
+            saveCache();
+            renderHsi();
+          }
+        };
+        document.getElementById('btnHsiSim').onclick = function () {
+          app.hsi.simOn = !app.hsi.simOn;
+          this.textContent = app.hsi.simOn ? '⏸ 停止模擬' : '▶ 模擬 1H 行情';
+          if (app.hsi.simTimer) { clearInterval(app.hsi.simTimer); app.hsi.simTimer = null; }
+          if (app.hsi.simOn) {
+            app.hsi.simTimer = setInterval(function () {
+              var np = Math.round(app.hsi.price + (Math.random() - 0.5) * 35);
+              app.hsi.price = np;
+              var last = app.hsi.candles[app.hsi.candles.length - 1];
+              if (last) {
+                last.close = np;
+                if (np > last.high) last.high = np;
+                if (np < last.low) last.low = np;
+              }
+              document.getElementById('inpHsiPrice').value = String(np);
+              renderHsi();
+            }, 1200);
+          }
+        };
+        document.getElementById('btnHsiTestStop').onclick = function () {
+          ensureAudio();
+          showStopBanner('HSImain', '[演練] 恆指小時圖破位止蝕警報');
+          addLog('HSImain', '🔴 [演練] 恆指破位止蝕', '防守位 ' + app.hsi.keyLevel);
+        };
 
-    function connectFutu() {
-      disconnectWS();
-      syncSimControlsVisibility();
-      updateSourceBadge('CONNECTING', '富途連線中');
-<!-- ... existing code ... -->
-      // 分頁切換
-      document.getElementById('tabMag7').onclick = function () { switchPage('MAG7'); };
-      document.getElementById('tabHsi').onclick = function () { switchPage('HSI'); };
+        // 彈窗設定
+        document.getElementById('btnModeLive').onclick = function () {
+          app.mode = 'FINNHUB';
+          this.classList.add('active');
+          document.getElementById('btnModeSim').classList.remove('active');
+        };
+        document.getElementById('btnModeSim').onclick = function () {
+          app.mode = 'SIM';
+          this.classList.add('active');
+          document.getElementById('btnModeLive').classList.remove('active');
+        };
+        document.getElementById('btnSaveApi').onclick = function () {
+          var key = document.getElementById('inpApiKey').value.trim();
+          if (key) app.apiKey = key;
+          saveCache();
+          document.getElementById('apiModal').classList.add('hidden');
+          startActiveFeed();
+        };
+        document.getElementById('btnResetCache').onclick = function () {
+          try { localStorage.removeItem(LS_KEY); } catch (e) {}
+          location.reload();
+        };
 
-      // 立即刷新實價
-      document.getElementById('btnRefreshReal').onclick = function () {
-        SoundFX.unlock();
-        fetchFinnhubRestAll(true);
-        showToast('INFO', '正在刷新實價', '已向 Finnhub 拉取七雄最新真實報價');
-      };
-
-      // 模擬播放與倍速
-<!-- ... existing code ... -->
-      // MAG7 3 個獨立驗收測試按鈕（僅測試介面/音效/語音，絕不污染真實報價）
-      document.getElementById('btnTestBuy').onclick = function () {
-        SoundFX.unlock();
-        var st = app.stocks[app.selected];
-        SoundFX.playBuy();
-        speakAlert(st.sym + ' 回測反彈確認，可買入 CALL');
-        app.activeBuySym = st.sym;
-        document.getElementById('buySymbol').textContent = st.sym + ' (測試)';
-        document.getElementById('buyDetail').textContent = '演練驗收：現價 $' + fmtNum(st.lastPrice) + ' · 止蝕參考 $' + fmtNum(getStopLine(st));
-        document.getElementById('buyBanner').classList.remove('hidden');
-        addLog(st.sym, 'BUY', '🟢 [測試] 買入 CALL 綠屏驗收', '不改動真實價格 · 現價 $' + fmtNum(st.lastPrice));
-      };
-      document.getElementById('btnTestPreWarn').onclick = function () {
-        SoundFX.unlock();
-        var st = app.stocks[app.selected];
-        SoundFX.playPreWarn();
-        app.activePreWarnSym = st.sym;
-        document.getElementById('preWarnSymbol').textContent = st.sym + ' (測試)';
-        document.getElementById('preWarnHeadline').textContent = '演練驗收：盤中插針破位預警（剩餘 ' + getRemainingSec() + ' 秒）';
-        document.getElementById('preWarnDetail').textContent = '不改動真實價格 · 止蝕線 $' + fmtNum(getStopLine(st));
-        document.getElementById('preWarnBanner').classList.remove('hidden');
-        addLog(st.sym, 'WARN', '🟡 [測試] 插針黃警驗收', '不改動真實價格');
-      };
-      document.getElementById('btnTestStop').onclick = function () {
-        SoundFX.unlock();
-        var st = app.stocks[app.selected];
-        app.activeCriticalSym = st.sym;
-        app.criticalMuted = false;
-        document.getElementById('redScreenOverlay').classList.remove('hidden');
-        document.getElementById('criticalBanner').classList.remove('hidden');
-        document.getElementById('critSymbol').textContent = st.sym + ' (測試)';
-        document.getElementById('critPnlBadge').textContent = '紅屏演練驗收';
-        document.getElementById('critDetail').textContent = '不改動真實價格 · 止蝕線 $' + fmtNum(getStopLine(st));
-        startSirenLoop();
-        speakAlert('警告！' + st.sym + ' 回測破位，立即止蝕！');
-        addLog(st.sym, 'STOP', '🔴 [測試] 破位紅屏止蝕驗收', '不改動真實價格');
-      };
-
-      // 紀錄篩選與右側清除快取
-      document.getElementById('btnClearLogs').onclick = function () { app.logs = []; renderLogs(); };
-      document.getElementById('btnClearCacheSide').onclick = function () {
-        try { localStorage.removeItem(LS_KEY); } catch (e) {}
-        location.reload();
-      };
-<!-- ... existing code ... -->
-      document.getElementById('btnTestApiKey').onclick = function () {
-        var key = document.getElementById('inpFinnhubKey').value.trim();
-        if (!key) { updateDiagLog('請先輸入 API Key'); return; }
-        app.finnhubKey = key;
-        document.getElementById('finnhubStatusTxt').textContent = '狀態：正在測試 TSLA 真實報價...';
-        fetchFinnhubRestAll(true).then(function () {
-          showToast('INFO', 'API 測試完成', '請查看診斷日誌中的 TSLA 實價與狀態碼');
+        window.addEventListener('resize', function () {
+          if (app.page === 'MAG7') drawMag7Canvas();
+          else { renderHsi(); }
         });
-      };
+      }
 
-      document.getElementById('btnApplyModal').onclick = function () {
-        app.dataMode = app.modalMode;
-        app.finnhubKey = document.getElementById('inpFinnhubKey').value.trim() || DEFAULT_FINNHUB_KEY;
-        app.futuUrl = document.getElementById('inpFutuUrl').value.trim() || 'ws://localhost:8765';
-        saveState();
-        document.getElementById('dataModal').classList.add('hidden');
-        if (app.dataMode === 'SIM') {
-          disconnectWS();
-          app.simPlaying = true;
-          syncSimControlsVisibility();
-          initStocks(loadState());
-          updateSourceBadge('SIM', '模擬行情');
-          renderAll();
-          restartSimLoop();
-        } else if (app.dataMode === 'FINNHUB') {
-          connectFinnhub();
-        } else if (app.dataMode === 'FUTU') {
-          connectFutu();
-        }
-      };
-<!-- ... existing code ... -->
-    // --------------------------------------------------------------------------
-    // 11. 零崩潰啟動序列（預設直接以 Finnhub Live 實時同步啟動）
-    // --------------------------------------------------------------------------
-    function bootstrap() {
-      var saved = null;
-      try { saved = loadState(); } catch (e) {}
+      // -------------------- 立即啟動 --------------------
+      function bootstrap() {
+        var saved = loadCache();
+        try {
+          if (saved) {
+            if (saved.mode === 'SIM' || saved.mode === 'FINNHUB') app.mode = saved.mode;
+            app.apiKey = saved.apiKey || DEFAULT_API_KEY;
+            if (typeof saved.tolPct === 'number') app.tolPct = saved.tolPct;
+            if (typeof saved.bufPct === 'number') app.bufPct = saved.bufPct;
+            if (typeof saved.soundOn === 'boolean') app.soundOn = saved.soundOn;
+            if (saved.hsiDir === 'LONG' || saved.hsiDir === 'SHORT') app.hsi.dir = saved.hsiDir;
+            if (typeof saved.hsiKey === 'number') app.hsi.keyLevel = saved.hsiKey;
+          }
+          document.getElementById('inpApiKey').value = app.apiKey;
+          document.getElementById('inpTol').value = String(app.tolPct);
+          document.getElementById('inpBuf').value = String(app.bufPct);
+          document.getElementById('inpHsiKey').value = String(app.hsi.keyLevel);
+          document.getElementById('btnModeLive').classList.toggle('active', app.mode === 'FINNHUB');
+          document.getElementById('btnModeSim').classList.toggle('active', app.mode === 'SIM');
+        } catch (e) {}
+
+        initStocks(saved);
+        initHsi();
+        bindEvents();
+        updateClocks();
+        setInterval(updateClocks, 1000);
+        renderMag7();
+        renderHsi();
+        startActiveFeed();
+      }
+
       try {
-        if (saved) {
-          app.finnhubKey = saved.finnhubKey || DEFAULT_FINNHUB_KEY;
-          app.futuUrl = saved.futuUrl || 'ws://localhost:8765';
-          if (typeof saved.soundOn === 'boolean') app.soundOn = saved.soundOn;
-          if (saved.speechMode) app.speechMode = saved.speechMode;
-          if (saved.risk) app.risk = Object.assign(app.risk, saved.risk);
-        } else {
-          app.finnhubKey = DEFAULT_FINNHUB_KEY;
-        }
-      } catch (e) {}
-      try { initStocks(saved); } catch (e) {}
-      try { initHsi(saved); } catch (e) {}
-      try { syncRiskUI(); } catch (e) {}
-      try { syncSimControlsVisibility(); } catch (e) {}
-      try { bindEvents(); } catch (e) {}
-      try { updateClocks(); setInterval(updateClocks, 1000); } catch (e) {}
-      try { resizeMag7Canvas(); renderAll(); } catch (e) {}
-      try { connectFinnhub(); } catch (e) {}
-    }
-<!-- ... existing code ... -->
+        bootstrap();
+      } catch (err) {
+        showErr(err && err.message ? err.message : String(err));
+      }
+    })();
+  </script>
+</body>
+</html>
