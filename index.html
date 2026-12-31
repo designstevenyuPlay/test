@@ -1,408 +1,1099 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-HK" class="dark">
+<html lang="zh-Hant-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MAG7 1m Retest 開市終端 | 富途 OpenD / Finnhub / 模擬</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            terminal: '#0b0e14',
-            card: '#121722',
-            cardHover: '#192131',
-            borderLine: '#1f2937',
-            bull: '#00d084',
-            bear: '#ff3b5c',
-            callBlue: '#3b82f6',
-            warn: '#f59e0b',
-            cyanKey: '#06b6d4'
-          },
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MAG7 1m & 恆指 1H Retest 紀律終端</title>
   <style>
-    body {
-      background-color: #0b0e14;
-      color: #e2e8f0;
-      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    /* ==========================================================================
+       1. 設計系統與全域變數（零外部依賴・專業暗黑終端）
+       ========================================================================== */
+    :root {
+      --bg-main: #090c12;
+      --bg-card: #111622;
+      --bg-card-2: #171e2e;
+      --bg-hover: #1d263b;
+      --border: #232e45;
+      --text-main: #e5ecf6;
+      --text-dim: #8a9bb5;
+      --text-muted: #5a6a85;
+      --bull: #00d26a;
+      --bull-bg: rgba(0, 210, 106, 0.14);
+      --bear: #ff3b5c;
+      --bear-bg: rgba(255, 59, 92, 0.16);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.16);
+      --blue: #3b82f6;
+      --blue-bg: rgba(59, 130, 246, 0.18);
+      --cyan: #22d3ee;
+      --orange: #fb923c;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 100vh;
       overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+      outline: none;
+    }
+    button { cursor: pointer; border: none; background: none; }
+    .hidden { display: none !important; }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-main); }
+    ::-webkit-scrollbar-thumb { background: #283550; border-radius: 99px; }
+
+    /* ==========================================================================
+       2. 警報動畫（全螢幕紅框閃爍、破位預警、買入呼吸光）
+       ========================================================================== */
+    @keyframes redScreenBorder {
+      0%, 100% { box-shadow: inset 0 0 0 6px rgba(255, 59, 92, 0.95), inset 0 0 60px rgba(255, 59, 92, 0.55); }
+      50% { box-shadow: inset 0 0 0 2px rgba(255, 59, 92, 0.3), inset 0 0 18px rgba(255, 59, 92, 0.15); }
+    }
+    @keyframes criticalBannerFlash {
+      0%, 100% { background: rgba(220, 26, 56, 0.97); }
+      50% { background: rgba(145, 16, 42, 0.98); }
+    }
+    @keyframes amberPulse {
+      0%, 100% { background: rgba(180, 83, 9, 0.96); box-shadow: 0 4px 20px rgba(245, 158, 11, 0.45); }
+      50% { background: rgba(120, 53, 15, 0.96); box-shadow: 0 4px 8px rgba(245, 158, 11, 0.15); }
+    }
+    @keyframes buyGlow {
+      0%, 100% { box-shadow: 0 4px 24px rgba(0, 210, 106, 0.45); }
+      50% { box-shadow: 0 4px 10px rgba(0, 210, 106, 0.15); }
+    }
+    @keyframes cardStopFlash {
+      0%, 100% { border-color: #ff3b5c; background: rgba(159, 18, 57, 0.42); }
+      50% { border-color: #fda4af; background: rgba(127, 29, 29, 0.65); }
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
     }
 
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+    #redScreenOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      animation: redScreenBorder 0.65s ease-in-out infinite;
     }
 
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
+    /* 頂部鎖定三大警報橫幅 */
+    .alert-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px;
+      border-bottom: 2px solid transparent;
+      z-index: 95;
+      color: #fff;
     }
-    ::-webkit-scrollbar-track {
-      background: #0b0e14;
+    .alert-banner-inner {
+      max-width: 1920px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
-    ::-webkit-scrollbar-thumb {
-      background: #243047;
-      border-radius: 9999px;
+    .alert-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 240px;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #374a6d;
+    .alert-banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
-
-    /* 緊急止蝕全螢幕紅屏閃爍 */
-    @keyframes criticalFlash {
-      0%, 100% {
-        background-color: rgba(220, 38, 38, 0.96);
-        box-shadow: 0 0 32px rgba(255, 59, 92, 0.8);
-      }
-      50% {
-        background-color: rgba(136, 19, 55, 0.98);
-        box-shadow: 0 0 12px rgba(255, 59, 92, 0.35);
-      }
+    #criticalBanner {
+      z-index: 100;
+      border-bottom-color: #fda4af;
+      animation: criticalBannerFlash 0.65s ease-in-out infinite;
     }
-    .animate-critical-flash {
-      animation: criticalFlash 0.8s ease-in-out infinite;
+    #preWarnBanner {
+      z-index: 96;
+      border-bottom-color: #fcd34d;
+      animation: amberPulse 1.1s ease-in-out infinite;
     }
-
-    @keyframes pulseWarn {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
-      50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
-    }
-    .animate-pulse-warn {
-      animation: pulseWarn 1.5s infinite;
-    }
-
-    @keyframes pulseBear {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 59, 92, 0.65); }
-      50% { box-shadow: 0 0 0 7px rgba(255, 59, 92, 0); }
-    }
-    .animate-pulse-bear {
-      animation: pulseBear 1s infinite;
-    }
-
-    @keyframes toastIn {
-      from { transform: translateX(110%); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
-    }
-    .toast-enter {
-      animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    #buyBanner {
+      z-index: 94;
+      background: rgba(6, 78, 59, 0.96);
+      border-bottom-color: var(--bull);
+      animation: buyGlow 1.6s ease-in-out infinite;
+      backdrop-filter: blur(8px);
     }
 
-    canvas {
+    /* ==========================================================================
+       3. 頂部工具欄
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(17, 22, 34, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+    }
+    .topbar-inner {
+      max-width: 1920px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(0,210,106,0.22), rgba(255,59,92,0.22));
+      border: 1px solid rgba(0,210,106,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .clock-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 11px;
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .tool-btn:hover { background: var(--bg-hover); border-color: #364769; }
+    .tool-btn.active-green { background: rgba(0,210,106,0.16); border-color: rgba(0,210,106,0.5); color: var(--bull); }
+    .tool-btn.active-amber { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.55); color: #fcd34d; }
+    .tool-btn.active-blue { background: rgba(59,130,246,0.2); border-color: rgba(59,130,246,0.55); color: #93c5fd; }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .status-dot.green { background: var(--bull); animation: dotPulse 1.5s infinite; }
+    .status-dot.amber { background: var(--warn); animation: dotPulse 1s infinite; }
+    .status-dot.red { background: var(--bear); }
+
+    /* 雙分頁切換列 */
+    .page-tabs {
+      display: inline-flex;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .page-tab {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-dim);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .page-tab:hover { color: #fff; background: rgba(255,255,255,0.05); }
+    .page-tab.active {
+      background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(34,211,238,0.22));
+      color: #fff;
+      border: 1px solid rgba(59,130,246,0.55);
+      box-shadow: 0 2px 10px rgba(59,130,246,0.2);
+    }
+
+    /* ==========================================================================
+       4. 主體三欄響應式佈局
+       ========================================================================== */
+    .main-grid {
+      max-width: 1920px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr) 320px;
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* 恆指 1H 專用兩欄佈局 */
+    .hsi-grid {
+      max-width: 1920px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .hsi-grid { grid-template-columns: 1fr; }
+    }
+    .hsi-quote-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(9, 12, 18, 0.7);
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .ind-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+    }
+    .ind-btn.on {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: var(--cyan);
+    }
+    .ind-btn.on-warn {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fcd34d;
+    }
+    #hsiCanvasWrapper {
+      position: relative;
+      height: 410px;
+      cursor: crosshair;
+      background: var(--bg-main);
+    }
+    #hsiMacdWrapper {
+      position: relative;
+      height: 130px;
+      cursor: crosshair;
+      background: var(--bg-main);
+      border-top: 1px solid var(--border);
+    }
+    #hsiCanvas, #hsiMacdCanvas {
       display: block;
+      width: 100%;
+      height: 100%;
       touch-action: none;
     }
-
-    input[type="range"] {
-      accent-color: #3b82f6;
+    .summary-box {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
     }
+    @media (max-width: 1180px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-title { font-size: 13px; font-weight: 800; color: #fff; }
+    .panel-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+
+    /* ==========================================================================
+       5. 左側：美股七雄監控清單
+       ========================================================================== */
+    .watchlist-body {
+      padding: 8px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      max-height: calc(100vh - 115px);
+      overflow-y: auto;
+    }
+    @media (max-width: 1180px) and (min-width: 640px) {
+      .watchlist-body { grid-template-columns: 1fr 1fr; max-height: none; }
+    }
+    .stock-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    }
+    .stock-card:hover { background: var(--bg-card-2); }
+    .stock-card.selected { border-color: var(--cyan); background: #151f33; }
+    .stock-card.holding { border-color: var(--blue); background: rgba(30, 58, 138, 0.28); }
+    .stock-card.buy-ready { border-color: var(--bull); background: rgba(6, 78, 59, 0.32); }
+    .stock-card.retesting { border-color: var(--warn); background: rgba(120, 53, 15, 0.24); }
+    .stock-card.stop-alert { animation: cardStopFlash 0.7s infinite; }
+
+    .card-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cushion-bar-wrap {
+      margin-top: 7px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 99px;
+      height: 5px;
+      overflow: hidden;
+    }
+    .cushion-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    /* ==========================================================================
+       6. 中央：一秒決策橫條 + 主圖控制列 + Canvas K 線圖
+       ========================================================================== */
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .decision-strip {
+      border-radius: 14px;
+      padding: 11px 14px;
+      border: 2px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .decision-strip.state-stop { border-color: var(--bear); background: rgba(136, 19, 55, 0.55); }
+    .decision-strip.state-prewarn { border-color: var(--warn); background: rgba(120, 53, 15, 0.52); }
+    .decision-strip.state-buy { border-color: var(--bull); background: rgba(6, 78, 59, 0.5); }
+    .decision-strip.state-hold { border-color: var(--blue); background: rgba(30, 58, 138, 0.42); }
+    .decision-strip.state-retest { border-color: #eab308; background: rgba(113, 63, 18, 0.4); }
+    .decision-strip.state-noret { border-color: #f97316; background: rgba(124, 45, 18, 0.35); }
+
+    .btn-primary {
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-green { background: var(--bull); color: #05130c; }
+    .btn-red { background: var(--bear); color: #fff; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-ghost { background: var(--bg-main); border: 1px solid var(--border); color: var(--text-main); }
+    .btn-white-red { background: #fff; color: #be123c; }
+
+    .chart-toolbar {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .kl-bar {
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+    .seg-btn.active { background: var(--cyan); color: #07131a; }
+    .seg-btn.active-blue { background: var(--blue); color: #fff; }
+    .seg-btn.active-red { background: var(--bear); color: #fff; }
+
+    .key-input {
+      width: 96px;
+      background: var(--bg-main);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      color: #fff;
+    }
+    .key-input:focus { border-color: var(--cyan); }
+
+    .canvas-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+    .hud-bar {
+      padding: 6px 12px;
+      background: rgba(9, 12, 18, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    #canvasWrapper {
+      position: relative;
+      flex: 1;
+      min-height: 390px;
+      cursor: crosshair;
+      background: var(--bg-main);
+    }
+    #klineCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .legend-bar {
+      padding: 6px 12px;
+      background: rgba(9, 12, 18, 0.9);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    .legend-items { display: flex; flex-wrap: wrap; gap: 10px; }
+    .leg-item { display: inline-flex; align-items: center; gap: 4px; }
+    .leg-line { width: 12px; height: 0; border-top: 2px dashed; display: inline-block; }
+
+    /* ==========================================================================
+       7. 右側：風控設定 + 測試按鈕 + 紀錄
+       ========================================================================== */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .risk-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 11px;
+    }
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+    .dark-select {
+      width: 100%;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 11px;
+      color: #fff;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(255, 59, 92, 0.08);
+      border: 1px solid rgba(255, 59, 92, 0.25);
+      cursor: pointer;
+      user-select: none;
+    }
+    .test-grid {
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .test-btn {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      transition: filter 0.15s;
+    }
+    .test-btn:hover { filter: brightness(1.15); }
+
+    .log-list {
+      padding: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .log-card {
+      padding: 8px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      cursor: pointer;
+    }
+    .log-card.cat-STOP { border-color: rgba(255,59,92,0.55); background: rgba(136,19,55,0.22); }
+    .log-card.cat-BUY { border-color: rgba(0,210,106,0.5); background: rgba(6,78,59,0.22); }
+    .log-card.cat-STATE { border-color: rgba(245,158,11,0.4); background: rgba(120,53,15,0.16); }
+
+    /* Toast 浮動通知 */
+    #toastContainer {
+      position: fixed;
+      top: 62px;
+      right: 14px;
+      z-index: 80;
+      width: 310px;
+      max-width: calc(100vw - 28px);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(17, 22, 34, 0.96);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+
+    /* 數據源設定彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .mode-card {
+      padding: 10px;
+      border-radius: 11px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .mode-card.active {
+      border: 2px solid var(--bull);
+      background: rgba(0, 210, 106, 0.12);
+    }
+    .text-input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #fff;
+    }
+    .text-input:focus { border-color: var(--bull); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#0b0e14] text-slate-200 selection:bg-blue-500/30">
+<body>
 
-  <!-- 全螢幕頂部緊急止蝕警報橫幅（針對「揸緊 CALL」股票） -->
-  <div id="criticalBanner" class="hidden fixed top-0 inset-x-0 z-50 animate-critical-flash border-b-2 border-rose-300 px-4 py-3 text-white shadow-2xl">
-    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="text-2xl sm:text-3xl animate-bounce">🚨</span>
+  <!-- 全螢幕紅框閃爍遮罩（破位止蝕時啟動） -->
+  <div id="redScreenOverlay" class="hidden"></div>
+
+  <!-- 1. 🔴 全螢幕紅屏・回測破位緊急止蝕警報橫幅 -->
+  <div id="criticalBanner" class="alert-banner hidden">
+    <div class="alert-banner-inner">
+      <div class="alert-banner-left">
+        <span style="font-size:28px;">🚨</span>
         <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="px-2 py-0.5 rounded bg-white text-rose-700 font-black text-xs tracking-wider uppercase">揸緊 CALL 緊急止蝕</span>
-            <span id="criticalSymbol" class="text-lg sm:text-xl font-black tracking-tight">NVDA</span>
-            <span class="text-base sm:text-lg font-black">回測失敗跌穿！立即止蝕平倉 CALL</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge-pill" style="background:#fff;color:#be123c;font-weight:900;">回測破位・緊急止蝕</span>
+            <strong id="critSymbol" style="font-size:20px;font-weight:900;">NVDA</strong>
+            <span id="critPnlBadge" class="badge-pill mono" style="background:rgba(0,0,0,0.35);color:#fecdd3;">浮盈 --%</span>
           </div>
-          <div id="criticalDetail" class="text-xs sm:text-sm font-mono tabular-nums text-rose-100 mt-0.5">
-            現價 $-- · 跌穿關鍵位 $--（止蝕線 $--）
+          <div id="critDetail" class="mono" style="font-size:12px;color:#ffe4e6;margin-top:3px;">
+            觸發原因：-- · 現價 $-- · 止蝕線 $--
           </div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="btnFocusCritical" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 text-xs font-bold text-white transition">
-          切換至該股
+      <div class="alert-banner-actions">
+        <button id="btnCritFocus" class="btn-primary" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.4);color:#fff;">
+          睇圖
         </button>
-        <button id="btnDismissCritical" class="px-4 py-2 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-xs sm:text-sm font-black shadow transition">
-          ✓ 已知悉／解除警報
+        <button id="btnCritMute" class="btn-primary" style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.35);color:#fff;">
+          🔇 先靜音（保留紅框）
+        </button>
+        <button id="btnCritConfirmExit" class="btn-primary btn-white-red" style="font-size:13px;padding:9px 14px;">
+          🛑 我已止蝕平倉（解除警報）
         </button>
       </div>
     </div>
   </div>
 
-  <!-- 右上角浮動 Toast -->
-  <div id="toastContainer" class="fixed top-16 right-4 z-40 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none"></div>
-
-  <!-- 1. 頂部狀態列 -->
-  <header class="sticky top-0 z-30 bg-[#121722]/95 backdrop-blur border-b border-[#1f2937] px-3 sm:px-4 py-2">
-    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
-      <!-- 品牌標題 + 雙時區實時時鐘 -->
-      <div class="flex items-center gap-3 flex-wrap">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/25 border border-cyan-500/40 flex items-center justify-center shrink-0">
-            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
-            </svg>
+  <!-- 2. 🟡 破位預警橫幅（收 1m 線模式下盤中插針跌穿） -->
+  <div id="preWarnBanner" class="alert-banner hidden">
+    <div class="alert-banner-inner">
+      <div class="alert-banner-left">
+        <span style="font-size:24px;">⚠️</span>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge-pill" style="background:#fef3c7;color:#92400e;font-weight:900;">盤中破位預警</span>
+            <strong id="preWarnSymbol" style="font-size:17px;">NVDA</strong>
+            <span id="preWarnHeadline" style="font-weight:800;">盤中跌穿止蝕線！剩餘 30 秒收線・準備平倉</span>
           </div>
-          <div>
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">MAG7 1m Retest 開市終端</h1>
-            <p class="text-[11px] text-slate-400 hidden xl:block">開市 CALL 單實戰監測 · 富途 OpenD 本地零誤差同步</p>
+          <div id="preWarnDetail" class="mono" style="font-size:12px;color:#fef3c7;margin-top:2px;">
+            現價 $-- · 止蝕線 $--
+          </div>
+        </div>
+      </div>
+      <div class="alert-banner-actions">
+        <button id="btnPreWarnFocus" class="btn-primary" style="background:rgba(255,255,255,0.18);color:#fff;">切換該股</button>
+        <button id="btnPreWarnDismiss" class="btn-primary" style="background:rgba(0,0,0,0.35);color:#fef3c7;">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 🟢 回測確認買入 CALL 橫幅 -->
+  <div id="buyBanner" class="alert-banner hidden">
+    <div class="alert-banner-inner">
+      <div class="alert-banner-left">
+        <span style="font-size:24px;">🟢</span>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge-pill" style="background:var(--bull);color:#04150c;font-weight:900;">回測確認反彈</span>
+            <strong id="buySymbol" style="font-size:18px;color:var(--bull);">NVDA</strong>
+            <span style="font-weight:800;">建議買入 CALL！</span>
+          </div>
+          <div id="buyDetail" class="mono" style="font-size:12px;color:#d1fae5;margin-top:2px;">
+            建議入場 $-- · 回測低點 $-- · 止蝕參考 $--
+          </div>
+        </div>
+      </div>
+      <div class="alert-banner-actions">
+        <button id="btnBuyConfirmHold" class="btn-primary btn-green" style="font-size:13px;padding:8px 14px;">
+          ✅ 我已買入 CALL（啟動破位止蝕監控）
+        </button>
+        <button id="btnBuyFocus" class="btn-primary" style="background:rgba(255,255,255,0.14);color:#fff;">睇圖</button>
+        <button id="btnBuyDismiss" class="btn-primary" style="background:rgba(0,0,0,0.35);color:#d1fae5;">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 浮動 Toast 容器 -->
+  <div id="toastContainer"></div>
+
+  <!-- ==========================================================================
+       頂部工具欄
+       ========================================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo">📈</div>
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="brand-title">MAG7 & 恆指 RETEST 終端</span>
+            <span class="badge-pill" style="background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(245,158,11,0.4);">
+              🛡️ 不回測不買入 + 破位止蝕
+            </span>
           </div>
         </div>
 
-        <!-- 美東 ET + 香港 HKT + 開市倒數 -->
-        <div class="flex items-center gap-2 bg-[#0b0e14] border border-[#1f2937] rounded-xl px-2.5 py-1 text-[11px] font-mono tabular-nums">
-          <div class="flex items-center gap-1.5">
-            <span class="text-slate-400">ET</span>
-            <strong id="clockET" class="text-white">--:--:--</strong>
-          </div>
-          <span class="text-slate-700">|</span>
-          <div class="flex items-center gap-1.5">
-            <span class="text-slate-400">HKT</span>
-            <strong id="clockHKT" class="text-slate-200">--:--:--</strong>
-          </div>
-          <span class="text-slate-700 hidden sm:inline">|</span>
-          <span id="marketSessionBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-slate-800 text-slate-300">
-            計算中...
-          </span>
+        <!-- 雙分頁切換列 -->
+        <div class="page-tabs">
+          <button id="tabMag7" data-page="MAG7" class="page-tab active">🇺🇸 美股七雄 1m 開市 Retest</button>
+          <button id="tabHsi" data-page="HSI" class="page-tab">🇭🇰 恆指小時圖 (HSImain 1H)</button>
+        </div>
+
+        <div class="clock-box mono">
+          <span><span style="color:var(--text-dim);">ET</span> <strong id="clockET">--:--:--</strong></span>
+          <span style="color:var(--border);">|</span>
+          <span><span style="color:var(--text-dim);">HKT</span> <strong id="clockHKT">--:--:--</strong></span>
+          <span style="color:var(--border);">|</span>
+          <span id="marketBadge" class="badge-pill" style="background:#1e293b;color:#cbd5e1;">計算中...</span>
         </div>
       </div>
 
-      <!-- 右側工具列：數據源膠囊按鈕、音效、推播 -->
-      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <button id="btnOpenDataModal" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0b0e14] hover:bg-[#192131] border border-[#28344a] text-xs font-semibold transition">
-          <span id="sourceStatusDot" class="w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse"></span>
-          <span id="sourceStatusLabel" class="text-slate-100">模擬行情</span>
-          <span id="sourceLatencyBadge" class="hidden text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">-- ms</span>
+      <div class="toolbar-actions">
+        <button id="btnDataModal" class="tool-btn" style="border-radius:999px;padding:6px 12px;">
+          <span id="srcDot" class="status-dot green"></span>
+          <span id="srcLabel">模擬行情</span>
+          <span id="srcLatency" class="mono hidden" style="font-size:10px;color:var(--cyan);background:#1e293b;padding:1px 5px;border-radius:6px;">--ms</span>
         </button>
 
-        <button id="btnToggleSound" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-xs font-medium text-slate-200 transition">
-          <span id="soundIcon">🔊</span>
-          <span class="hidden sm:inline" id="soundText">音效開</span>
+        <button id="btnWakeLock" class="tool-btn" title="防止手機或電腦螢幕休眠斷線">
+          <span>☀️</span><span id="wakeText">防休眠</span>
         </button>
 
-        <button id="btnToggleNotify" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-xs font-medium text-slate-300 transition">
-          <span>🔔</span>
-          <span class="hidden sm:inline" id="notifyText">桌面推播</span>
+        <button id="btnSound" class="tool-btn active-green" title="音效開關">
+          <span id="soundIcon">🔊</span><span id="soundText">音效開</span>
+        </button>
+
+        <button id="btnSpeech" class="tool-btn active-blue" title="語音播報開關（點擊可切換粵語/國語/關）">
+          <span>🗣️</span><span id="speechText">粵語播報</span>
+        </button>
+
+        <button id="btnNotify" class="tool-btn" title="開啟瀏覽器桌面通知">
+          <span>🔔</span><span id="notifyText">桌面通知</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 主體三欄式佈局 -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 sm:p-3 max-w-[1920px] w-full mx-auto">
+  <!-- ==========================================================================
+       第一頁：美股七雄 1m 開市 Retest（主體三欄佈局）
+       ========================================================================== -->
+  <main id="pageMag7" class="main-grid">
 
-    <!-- 2. 左側七雄監控清單 -->
-    <aside class="lg:col-span-3 flex flex-col bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden">
-      <div class="px-3.5 py-2.5 border-b border-[#1f2937] flex items-center justify-between">
+    <!-- 左側：美股七雄監控清單 -->
+    <aside class="panel">
+      <div class="panel-head">
         <div>
-          <h2 class="text-xs sm:text-sm font-bold text-white">美股七雄監控清單</h2>
-          <p class="text-[11px] text-slate-400">開啟「揸緊 CALL」自動置頂並持久化</p>
+          <div class="panel-title">美股七雄優先監控</div>
+          <div class="panel-sub">破位止蝕 &gt; 揸CALL &gt; 買入 &gt; 回測 &gt; 其餘</div>
         </div>
-        <span id="heldCountBadge" class="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-lg bg-blue-500/15 text-blue-300 border border-blue-500/30">
+        <span id="heldCounter" class="badge-pill mono" style="background:var(--blue-bg);color:#93c5fd;border:1px solid rgba(59,130,246,0.4);">
           持倉 0
         </span>
       </div>
-      <div id="watchlistContainer" class="flex-1 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-        <!-- JS 動態渲染 -->
-      </div>
+      <div id="watchlistBody" class="watchlist-body"></div>
     </aside>
 
-    <!-- 3. 中央高 DPI 1分鐘 K 線主圖區 -->
-    <section class="lg:col-span-6 flex flex-col gap-2.5 min-w-0">
-      <!-- 頂部報價與控制工具列 -->
-      <div class="bg-[#121722] border border-[#1f2937] rounded-2xl p-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
+    <!-- 中央：一秒決策橫條 + 主圖表 -->
+    <section class="center-col">
+      <!-- 一秒決策橫條 -->
+      <div id="decisionStrip" class="decision-strip">
+        <div style="flex:1;min-width:220px;">
+          <div id="decHeadline" style="font-size:15px;font-weight:900;color:#fff;">
+            ⏳ 等待突破關鍵位
+          </div>
+          <div id="decSub" style="font-size:12px;color:var(--text-dim);margin-top:2px;">
+            嚴守「不回測不買入」紀律，靜待有效突破並回踩支撐。
+          </div>
+        </div>
+        <div id="decActions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
+      </div>
+
+      <!-- 報價與關鍵位工具列 -->
+      <div class="panel chart-toolbar">
+        <div class="card-row" style="flex-wrap:wrap;">
           <div>
-            <div class="flex items-center gap-2">
-              <h2 id="mainSymbol" class="text-xl font-black text-white tracking-tight">NVDA</h2>
-              <span id="mainName" class="text-xs text-slate-400 font-medium">輝達</span>
-              <span id="mainStateBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300">監測中</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong id="mainSym" style="font-size:20px;font-weight:900;color:#fff;">NVDA</strong>
+              <span id="mainName" style="color:var(--text-dim);font-size:12px;">輝達</span>
+              <span id="mainBadge" class="badge-pill" style="background:#1e293b;color:#cbd5e1;">⏳ 等突破</span>
             </div>
-            <div class="flex items-center gap-2.5 mt-0.5 text-xs font-mono tabular-nums">
-              <span id="mainPrice" class="text-lg font-bold text-white">$--</span>
-              <span id="mainChange" class="text-xs font-semibold text-slate-400">--%</span>
-              <span class="text-slate-600">|</span>
-              <span class="text-[11px] text-amber-400">1m 收線 <strong id="candleTimer">00:60</strong></span>
+            <div class="mono" style="display:flex;align-items:center;gap:10px;margin-top:3px;flex-wrap:wrap;">
+              <strong id="mainPrice" style="font-size:18px;">$--</strong>
+              <span id="mainPct" style="font-size:12px;font-weight:700;">--%</span>
+              <span style="color:var(--border);">|</span>
+              <span style="font-size:11px;color:#fcd34d;">1m 收線 <strong id="candleCountdown">00:60</strong></span>
+              <span id="mainStopTag" class="badge-pill" style="background:var(--bear-bg);color:#fda4af;border:1px solid rgba(255,59,92,0.4);">
+                🛑 止蝕線 $--
+              </span>
             </div>
           </div>
 
-          <!-- 一鍵切換「揸緊 CALL」 + 模擬測試快捷鈕 -->
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btnQuickSimBounce" class="px-2.5 py-1.5 rounded-xl bg-[#00d084]/15 hover:bg-[#00d084]/25 border border-[#00d084]/40 text-[#00d084] text-[11px] font-bold transition" title="一鍵測試回測反彈提醒">
-              ▲ 模擬反彈
-            </button>
-            <button id="btnQuickSimFail" class="px-2.5 py-1.5 rounded-xl bg-[#ff3b5c]/15 hover:bg-[#ff3b5c]/25 border border-[#ff3b5c]/40 text-[#ff3b5c] text-[11px] font-bold transition" title="一鍵測試回測失敗止蝕">
-              ▼ 模擬失敗
-            </button>
-            <button id="btnMainCallToggle" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all shadow">
-              <span>⚡</span>
-              <span id="mainCallText">標記持有 CALL</span>
-            </button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="btnResetState" class="btn-primary btn-ghost" title="重置該股狀態等待新結構">🔄 重置結構</button>
+            <button id="btnToggleHold" class="btn-primary btn-ghost">⚡ 標記揸 CALL</button>
           </div>
         </div>
 
-        <!-- 關鍵位模式快速切換 + 手動價格輸入框 -->
-        <div class="pt-2.5 border-t border-[#1f2937] flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1 flex-wrap bg-[#0b0e14] p-1 rounded-xl border border-[#1f2937] text-[11px]">
-            <button data-klmode="PMH" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">PMH 盤前高</button>
-            <button data-klmode="ORB1" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">ORB1 開市1m</button>
-            <button data-klmode="ORB5" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">ORB5 開市5m</button>
-            <button data-klmode="MANUAL" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">手動鎖定</button>
+        <!-- 關鍵位模式 + 手動鎖定 -->
+        <div class="kl-bar">
+          <div class="seg-group">
+            <button data-kl="PMH" class="seg-btn kl-btn">PMH 盤前高</button>
+            <button data-kl="ORB1" class="seg-btn kl-btn">ORB1 開市1m</button>
+            <button data-kl="ORB5" class="seg-btn kl-btn">ORB5 開市5m</button>
+            <button data-kl="MANUAL" class="seg-btn kl-btn">手動鎖定</button>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <label for="inlineKeyInput" class="text-[11px] text-cyan-400 font-semibold whitespace-nowrap">關鍵位 $</label>
-            <input id="inlineKeyInput" type="number" step="0.01" placeholder="輸入價位按 Enter"
-              class="w-24 sm:w-28 bg-[#0b0e14] border border-cyan-500/40 focus:border-cyan-400 rounded-lg px-2 py-1 text-xs font-mono tabular-nums text-white focus:outline-none" />
-            <button id="btnApplyInlineKey" class="px-2.5 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <label for="manualKeyInput" style="font-size:11px;color:var(--cyan);font-weight:700;">關鍵位 $</label>
+            <input id="manualKeyInput" type="number" step="0.01" class="key-input mono" placeholder="按 Enter 鎖定" />
+            <button id="btnLockKey" class="btn-primary" style="background:rgba(34,211,238,0.18);border:1px solid rgba(34,211,238,0.45);color:var(--cyan);padding:5px 10px;">
               鎖定
             </button>
-            <button id="btnResetView" class="px-2 py-1 rounded-lg bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-slate-300 text-xs transition" title="重置視角至最新 K 線 (亦可雙擊圖表)">
-              ↺
-            </button>
+            <button id="btnResetZoom" class="btn-primary btn-ghost" style="padding:5px 8px;" title="雙擊圖表亦可重置視角">↺</button>
           </div>
         </div>
       </div>
 
-      <!-- Canvas 1分鐘 K 線圖容器 -->
-      <div class="relative flex-1 min-h-[420px] sm:min-h-[480px] bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden flex flex-col">
-        <!-- 十字準星即時 HUD -->
-        <div class="px-3 py-1.5 border-b border-[#1f2937] bg-[#0b0e14]/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
-          <span class="text-slate-400">HKT <strong id="hudTimeHKT" class="text-slate-200">--:--</strong></span>
-          <span class="text-slate-400">ET <strong id="hudTimeET" class="text-slate-300">--:--</strong></span>
-          <span class="text-slate-400">O <strong id="hudO" class="text-slate-200">--</strong></span>
-          <span class="text-slate-400">H <strong id="hudH" class="text-[#00d084]">--</strong></span>
-          <span class="text-slate-400">L <strong id="hudL" class="text-[#ff3b5c]">--</strong></span>
-          <span class="text-slate-400">C <strong id="hudC" class="text-white">--</strong></span>
-          <span class="text-slate-400">V <strong id="hudV" class="text-blue-400">--</strong></span>
-          <span class="text-amber-400">VWAP <strong id="hudVWAP">--</strong></span>
+      <!-- Canvas 1 分鐘 K 線主圖 -->
+      <div class="panel canvas-panel">
+        <div class="hud-bar mono">
+          <span>HKT <strong id="hudHKT" style="color:#fff;">--:--</strong></span>
+          <span>ET <strong id="hudET" style="color:#cbd5e1;">--:--</strong></span>
+          <span>O <strong id="hudO" style="color:#fff;">--</strong></span>
+          <span>H <strong id="hudH" style="color:var(--bull);">--</strong></span>
+          <span>L <strong id="hudL" style="color:var(--bear);">--</strong></span>
+          <span>C <strong id="hudC" style="color:#fff;">--</strong></span>
+          <span>VOL <strong id="hudV" style="color:#60a5fa;">--</strong></span>
+          <span style="color:#facc15;">VWAP <strong id="hudVWAP">--</strong></span>
         </div>
-
-        <div id="canvasWrapper" class="relative flex-1 w-full h-full cursor-crosshair">
-          <canvas id="klineCanvas" class="w-full h-full"></canvas>
+        <div id="canvasWrapper">
+          <canvas id="klineCanvas"></canvas>
         </div>
-
-        <!-- 圖例列 -->
-        <div class="px-3 py-1.5 border-t border-[#1f2937] bg-[#0b0e14]/80 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400">
-          <div class="flex items-center gap-3 flex-wrap">
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-cyan-400 inline-block"></span>關鍵位</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-2 bg-cyan-400/20 border border-cyan-400/40 inline-block rounded-sm"></span>容差帶</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t border-dashed border-[#ff3b5c] inline-block"></span>止蝕失效線</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t border-dashed border-amber-400 inline-block"></span>VWAP</span>
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--cyan);"></span>關鍵位</span>
+            <span class="leg-item"><span style="width:12px;height:8px;background:rgba(34,211,238,0.18);border:1px solid rgba(34,211,238,0.45);display:inline-block;"></span>回測容差帶</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--orange);border-top-style:dotted;"></span>回測低點</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--blue);"></span>入場價</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--bear);border-top-style:solid;"></span>🛑 止蝕破位線</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:#facc15;"></span>VWAP</span>
           </div>
-          <span class="hidden sm:inline text-slate-500">滾輪縮放 · 拖曳平移 · 雙擊重置</span>
+          <span>滾輪縮放 · 拖曳平移 · 雙擊重置</span>
         </div>
       </div>
     </section>
 
-    <!-- 4. 右側欄：操作指令、風控設定、模擬倍速、即時提醒紀錄 -->
-    <aside class="lg:col-span-3 flex flex-col gap-2.5 min-w-0">
+    <!-- 右側：破位止蝕風控設定 + 驗收測試 + 紀錄 -->
+    <aside class="right-col">
 
-      <!-- 即時操作指令卡 -->
-      <div id="directiveCard" class="rounded-2xl p-3.5 border-2 transition-all bg-[#121722] border-slate-700">
-        <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider opacity-80 mb-1">
-          <span>CALL 單即時指令</span>
-          <span id="directiveTag" class="font-mono font-bold">NVDA</span>
+      <!-- 回測破位止蝕風控面板 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🛡️ 回測與破位止蝕風控</div>
+          <span style="font-size:10px;color:var(--bull);">自動儲存</span>
         </div>
-        <div id="directiveHeadline" class="text-base font-black leading-snug text-slate-200">
-          監測中 · 等待突破關鍵位
-        </div>
-        <p id="directiveSub" class="text-xs opacity-85 mt-1 leading-relaxed">
-          價格尚未有效突破設定關鍵位，保持耐心。
-        </p>
-        <div class="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono tabular-nums">
-          <span>關鍵位: <strong id="directiveKey" class="text-cyan-300">$--</strong></span>
-          <span>止蝕線: <strong id="directiveStop" class="text-[#ff3b5c]">$--</strong></span>
-        </div>
-      </div>
-
-      <!-- 風控設定（自動存入 localStorage） -->
-      <div class="bg-[#121722] border border-[#1f2937] rounded-2xl p-3 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-bold text-white">🛡️ 止蝕防插針風控設定</h3>
-          <span class="text-[10px] text-slate-400">自動儲存</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-1 bg-[#0b0e14] p-1 rounded-xl border border-[#1f2937] text-[11px]">
-          <button id="btnStopModeClose" class="py-1.5 px-1 rounded-lg font-semibold text-center transition bg-blue-600 text-white">
-            收 1m 線確認<br><span class="text-[9px] font-normal opacity-85">防插針洗盤</span>
-          </button>
-          <button id="btnStopModeInstant" class="py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white">
-            即時觸價即報<br><span class="text-[9px] font-normal opacity-85">防急殺保命</span>
-          </button>
-        </div>
-
-        <div class="space-y-2 text-[11px]">
+        <div class="risk-body">
           <div>
-            <div class="flex justify-between mb-0.5">
-              <span class="text-slate-400">回測容差 (Tolerance)</span>
-              <strong id="valTolerance" class="font-mono tabular-nums text-cyan-400">0.15%</strong>
-            </div>
-            <input id="sliderTolerance" type="range" min="0.05" max="0.50" step="0.01" value="0.15" class="w-full h-1.5 rounded-lg cursor-pointer" />
+            <div class="field-label"><span>1. 止蝕基準模式</span></div>
+            <select id="selStopBasis" class="dark-select">
+              <option value="STRICT_DUAL">嚴格雙重防守（關鍵位緩衝 與 回測低點，先穿即止蝕）</option>
+              <option value="RETEST_LOW">回測最低點破位（跌穿回踩 K 線最低點即止蝕）</option>
+              <option value="KEY_BUFFER">關鍵位緩衝止蝕（跌穿 關鍵位 - 止蝕緩衝% 即止蝕）</option>
+            </select>
           </div>
 
           <div>
-            <div class="flex justify-between mb-0.5">
-              <span class="text-slate-400">止蝕緩衝 (Stop Buffer)</span>
-              <strong id="valStopBuffer" class="font-mono tabular-nums text-[#ff3b5c]">0.12%</strong>
+            <div class="field-label"><span>2. 觸發確認機制</span></div>
+            <div class="seg-group" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+              <button id="btnModeInstant" class="seg-btn" style="padding:6px 4px;line-height:1.25;">
+                即時觸價即報<br><span style="font-size:9px;font-weight:400;opacity:0.85;">破位0秒即響</span>
+              </button>
+              <button id="btnModeClose1m" class="seg-btn" style="padding:6px 4px;line-height:1.25;">
+                收 1m 線確認<br><span style="font-size:9px;font-weight:400;opacity:0.85;">盤中先彈預警</span>
+              </button>
             </div>
-            <input id="sliderStopBuffer" type="range" min="0.05" max="0.60" step="0.01" value="0.12" class="w-full h-1.5 rounded-lg cursor-pointer" />
           </div>
 
           <div>
-            <div class="flex justify-between mb-0.5">
-              <span class="text-slate-400">反彈確認幅度 (Bounce)</span>
-              <strong id="valBouncePct" class="font-mono tabular-nums text-[#00d084]">0.18%</strong>
+            <div class="field-label">
+              <span>3. 硬止蝕防急殺保護 %</span>
+              <strong id="valHardStop" class="mono" style="color:var(--bear);">0.50%</strong>
             </div>
-            <input id="sliderBouncePct" type="range" min="0.05" max="0.50" step="0.01" value="0.18" class="w-full h-1.5 rounded-lg cursor-pointer" />
+            <input id="rngHardStop" type="range" min="0.15" max="1.50" step="0.05" value="0.50" />
+            <div style="font-size:10px;color:var(--text-muted);margin-top:2px;">
+              收線模式下盤中急跌超此跌幅，不等收線強制即爆紅屏！
+            </div>
           </div>
-        </div>
-      </div>
 
-      <!-- 模擬倍速控制列（僅模擬模式顯示） -->
-      <div id="simBar" class="bg-[#121722] border border-[#1f2937] rounded-2xl p-2.5 flex items-center justify-between gap-2">
-        <span class="text-xs font-bold text-slate-300">🎮 模擬倍速</span>
-        <div class="flex items-center gap-1.5">
-          <button id="btnPlayPause" class="px-2 py-1 rounded-lg bg-[#00d084]/15 border border-[#00d084]/40 text-[#00d084] text-[11px] font-bold">
-            ⏸ 暫停
-          </button>
-          <div class="flex bg-[#0b0e14] border border-[#1f2937] rounded-lg p-0.5 text-[10px] font-mono">
-            <button data-speed="1" class="speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1x</button>
-            <button data-speed="3" class="speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white">3x</button>
-            <button data-speed="10" class="speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white">10x</button>
+          <label class="check-row">
+            <span style="line-height:1.35;color:#fecdd3;">
+              <strong>未標記「揸緊 CALL」的回測股破位時</strong>，亦觸發全螢幕紅屏與警笛（防忘記按已買入時保命）
+            </span>
+            <input id="chkUnheldStopAlarm" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--bear);flex-shrink:0;margin-top:2px;" />
+          </label>
+
+          <!-- 4 個細項滑桿 -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
+            <div>
+              <div class="field-label"><span>回測容差</span><strong id="valTol" class="mono" style="color:var(--cyan);">0.15%</strong></div>
+              <input id="rngTol" type="range" min="0.05" max="0.50" step="0.01" value="0.15" />
+            </div>
+            <div>
+              <div class="field-label"><span>止蝕緩衝</span><strong id="valBuf" class="mono" style="color:var(--bear);">0.15%</strong></div>
+              <input id="rngBuf" type="range" min="0.05" max="0.60" step="0.01" value="0.15" />
+            </div>
+            <div>
+              <div class="field-label"><span>反彈確認</span><strong id="valBounce" class="mono" style="color:var(--bull);">0.18%</strong></div>
+              <input id="rngBounce" type="range" min="0.05" max="0.50" step="0.01" value="0.18" />
+            </div>
+            <div>
+              <div class="field-label"><span>防追高距離</span><strong id="valChase" class="mono" style="color:var(--warn);">0.80%</strong></div>
+              <input id="rngChase" type="range" min="0.30" max="2.00" step="0.05" value="0.80" />
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- 實時提醒紀錄流 -->
-      <div class="flex-1 min-h-[210px] max-h-[360px] lg:max-h-none bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden flex flex-col">
-        <div class="px-3 py-2 border-b border-[#1f2937]">
-          <div class="flex items-center justify-between mb-1.5">
-            <h3 class="text-xs font-bold text-white">📋 實時提醒紀錄</h3>
-            <button id="btnClearLogs" class="text-[10px] text-slate-400 hover:text-[#ff3b5c] transition">清空</button>
-          </div>
-          <div class="grid grid-cols-4 gap-1 bg-[#0b0e14] p-0.5 rounded-lg border border-[#1f2937] text-[10px]">
-            <button data-filter="ALL" class="log-filter-btn py-1 rounded-md bg-[#192131] text-white font-semibold">全部</button>
-            <button data-filter="BOUNCE" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-[#00d084]">▲ 反彈</button>
-            <button data-filter="FAIL" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-[#ff3b5c]">▼ 失敗</button>
-            <button data-filter="HELD" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-blue-400">⚡ CALL</button>
+      <!-- 一鍵開市前驗收測試區 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🧪 開市前驗收測試</div>
+          <div id="simControls" style="display:flex;align-items:center;gap:4px;">
+            <button id="btnSimPause" class="seg-btn active-blue" style="padding:3px 6px;">⏸</button>
+            <div class="seg-group" style="padding:2px;">
+              <button data-spd="1" class="seg-btn spd-btn active-blue">1x</button>
+              <button data-spd="3" class="seg-btn spd-btn">3x</button>
+              <button data-spd="10" class="seg-btn spd-btn">10x</button>
+            </div>
           </div>
         </div>
-        <div id="signalLogContainer" class="flex-1 overflow-y-auto p-2.5 space-y-2">
-          <div class="h-28 flex flex-col items-center justify-center text-center text-slate-500 text-[11px]">
-            <span>📡 等待開市回測訊號觸發...</span>
+        <div class="test-grid">
+          <button id="btnTestNoRetest" class="test-btn" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.45);color:#fcd34d;">
+            ⛔ 1. 測試未回測（忍手不追）
+          </button>
+          <button id="btnTestBuy" class="test-btn" style="background:rgba(0,210,106,0.14);border-color:rgba(0,210,106,0.45);color:var(--bull);">
+            🟢 2. 測試回測買入 CALL
+          </button>
+          <button id="btnTestPreWarn" class="test-btn" style="background:rgba(251,146,60,0.14);border-color:rgba(251,146,60,0.45);color:#fdba74;">
+            🟡 3. 測試破位預警（盤中插針）
+          </button>
+          <button id="btnTestStop" class="test-btn" style="background:rgba(255,59,92,0.16);border-color:rgba(255,59,92,0.55);color:#fda4af;">
+            🔴 4. 測試回測破位・緊急止蝕
+          </button>
+        </div>
+      </div>
+
+      <!-- 即時提醒與止蝕紀錄 -->
+      <div class="panel">
+        <div class="panel-head" style="flex-direction:column;align-items:stretch;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div class="panel-title">📋 即時提醒與止蝕紀錄</div>
+            <button id="btnClearLogs" style="font-size:11px;color:var(--text-dim);">清空</button>
+          </div>
+          <div class="seg-group" style="display:grid;grid-template-columns:repeat(4,1fr);">
+            <button data-flt="ALL" class="seg-btn flt-btn active-blue">全部</button>
+            <button data-flt="STOP" class="seg-btn flt-btn">破位止蝕</button>
+            <button data-flt="BUY" class="seg-btn flt-btn">買入訊號</button>
+            <button data-flt="STATE" class="seg-btn flt-btn">狀態變化</button>
+          </div>
+        </div>
+        <div id="logList" class="log-list">
+          <div style="text-align:center;color:var(--text-muted);padding:24px 0;font-size:11px;">
+            📡 等待開市 Retest 與止蝕訊號...
           </div>
         </div>
       </div>
@@ -410,1496 +1101,1255 @@
     </aside>
   </main>
 
-  <!-- 三種數據源設定彈窗 -->
-  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="bg-[#121722] border border-[#1f2937] rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[#1f2937] flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">數據源與實時連線設定</h3>
-        <button id="btnCloseDataModal" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
-      </div>
-
-      <div class="p-5 space-y-4 text-xs">
-        <!-- 三模式選擇卡片 -->
-        <div class="grid grid-cols-3 gap-2">
-          <button data-pick-mode="FUTU" class="mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition">
-            <div class="font-bold text-white">富途 OpenD</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Localhost WS 零誤差</div>
-          </button>
-          <button data-pick-mode="FINNHUB" class="mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition">
-            <div class="font-bold text-white">Finnhub Live</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">免費雲端 WS 串流</div>
-          </button>
-          <button data-pick-mode="SIM" class="mode-pick-btn p-3 rounded-xl border-2 border-blue-500 bg-blue-500/15 text-left transition">
-            <div class="font-bold text-white">模擬行情</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">離線演練 / 測試警報</div>
-          </button>
-        </div>
-
-        <!-- 富途 OpenD Localhost 設定面板 -->
-        <div id="panelFutu" class="hidden space-y-3 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937]">
-          <div>
-            <label for="inputFutuUrl" class="block font-semibold text-cyan-400 mb-1">本地橋接 WebSocket 網址</label>
-            <input id="inputFutuUrl" type="text" value="ws://localhost:8765"
-              class="w-full bg-[#121722] border border-[#1f2937] focus:border-cyan-400 rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none" />
+  <!-- ==========================================================================
+       第二頁：🇭🇰 恆指小時圖 (HSImain 1H) — 富途暗黑風格雙層同步 Canvas
+       ========================================================================== -->
+  <main id="pageHsi" class="hsi-grid hidden">
+    <!-- 左側主區：報價列 + 決策橫條 + 1H 主圖 + MACD 副圖 -->
+    <section class="center-col">
+      <!-- 1. 頂部報價與港期時段列 -->
+      <div class="panel">
+        <div class="panel-head" style="flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="seg-group">
+              <button data-hsisym="HSImain" class="seg-btn hsi-sym-btn active">HSImain 恆指期貨主連</button>
+              <button data-hsisym="HSI" class="seg-btn hsi-sym-btn">HSI 恆生指數現貨 (800000)</button>
+            </div>
+            <div class="mono" style="display:flex;align-items:baseline;gap:8px;">
+              <strong id="hsiPrice" style="font-size:22px;font-weight:900;color:var(--bull);">22,801</strong>
+              <span id="hsiChg" style="font-size:12px;font-weight:800;color:var(--bull);">+29 (+0.13%)</span>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="btnFutuConnect" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition">
-              立即連線
-            </button>
-            <button id="btnFutuDisconnect" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition">
-              斷開
-            </button>
-            <button id="btnFutuSnapshot" class="px-3 py-1.5 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 font-semibold transition">
-              重新拉取 Snapshot
-            </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="hsiSessionBadge" class="badge-pill" style="background:rgba(0,210,106,0.18);color:var(--bull);border:1px solid rgba(0,210,106,0.45);">
+              計算港期時段...
+            </span>
+            <span class="badge-pill mono" style="background:var(--bg-main);border:1px solid var(--border);color:#fcd34d;">
+              1H 收線 <strong id="hsiCountdown">--:--</strong>
+            </span>
           </div>
-          <div id="futuDetailStatus" class="text-[11px] font-mono text-slate-400">狀態：尚未連線（請先啟動本地 futu_opend_bridge.py）</div>
         </div>
-
-        <!-- Finnhub 設定面板 -->
-        <div id="panelFinnhub" class="hidden space-y-2.5 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937]">
-          <label for="inputFinnhubKey" class="block font-semibold text-cyan-400">Finnhub 免費 API Key</label>
-          <input id="inputFinnhubKey" type="password" placeholder="貼上您的 Finnhub Token..."
-            class="w-full bg-[#121722] border border-[#1f2937] focus:border-cyan-400 rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none" />
-          <div id="finnhubDetailStatus" class="text-[11px] font-mono text-slate-400">狀態：未連線（斷線自動重連）</div>
-        </div>
-
-        <!-- 模擬模式說明 -->
-        <div id="panelSim" class="space-y-1.5 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937] text-slate-300">
-          <div class="font-semibold text-white">內建開市微結構模擬器</div>
-          <p class="text-[11px] text-slate-400 leading-relaxed">
-            無需外部連線即可測試 1x / 3x / 10x 倍速行情，並可使用主圖上方的「▲ 模擬反彈」與「▼ 模擬失敗」按鈕測試音效與紅屏警報。
-          </p>
+        <div class="hsi-quote-grid mono">
+          <div><span style="color:var(--text-dim);">開市</span> <strong id="hsiOpen">22,765</strong></div>
+          <div><span style="color:var(--text-dim);">最高</span> <strong id="hsiHigh" style="color:var(--bull);">22,812</strong></div>
+          <div><span style="color:var(--text-dim);">最低</span> <strong id="hsiLow" style="color:var(--bear);">22,542</strong></div>
+          <div><span style="color:var(--text-dim);">前收</span> <strong id="hsiPrev">22,772</strong></div>
+          <div><span style="color:var(--text-dim);">高水</span> <strong id="hsiPrem" style="color:var(--bull);">+28</strong></div>
+          <div><span style="color:var(--text-dim);">成交量</span> <strong id="hsiVol">41,651</strong></div>
+          <div><span style="color:var(--text-dim);">合約乘數</span> <strong id="hsiMult">50</strong></div>
         </div>
       </div>
 
-      <div class="px-5 py-3 border-t border-[#1f2937] bg-[#0b0e14]/60 flex justify-end gap-2">
-        <button id="btnCancelDataModal" class="px-4 py-2 rounded-xl bg-[#192131] hover:bg-[#243047] text-xs font-medium text-slate-300">取消</button>
-        <button id="btnSaveDataModal" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">套用並切換</button>
+      <!-- 2. 恆指 1H 一秒決策橫條 -->
+      <div id="hsiDecisionStrip" class="decision-strip">
+        <div style="flex:1;min-width:220px;">
+          <div id="hsiDecHeadline" style="font-size:15px;font-weight:900;color:#fff;">
+            ⏳ 恆指 1H 等待突破關鍵位
+          </div>
+          <div id="hsiDecSub" style="font-size:12px;color:var(--text-dim);margin-top:2px;">
+            支援好倉／淡倉雙向 Retest 監測與破位止蝕警報。
+          </div>
+        </div>
+        <div id="hsiDecActions" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
+      </div>
+
+      <!-- 3. 專業雙層同步 HTML5 Canvas（1H 主圖 + MACD 副圖） -->
+      <div class="panel">
+        <div class="panel-head" style="flex-wrap:wrap;gap:6px;">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+            <button data-ind="MA" class="ind-btn on">MA</button>
+            <button data-ind="EMA" class="ind-btn">EMA</button>
+            <button data-ind="BOLL" class="ind-btn on">BOLL</button>
+            <button data-ind="TD9" class="ind-btn on">神奇九轉</button>
+            <button data-ind="VWAP" class="ind-btn on">VWAP</button>
+            <span style="color:var(--border);">|</span>
+            <button id="btnHsiDrawMode" class="ind-btn" title="點擊主圖放置水平支撐／阻力線">✏️ 畫水平線</button>
+            <button id="btnHsiClearLines" class="ind-btn" title="清除所有自訂水平線">🧹 清畫線</button>
+            <button id="btnHsiResetZoom" class="ind-btn" title="重置縮放與平移">↺</button>
+          </div>
+          <div class="mono" style="font-size:10px;color:var(--text-dim);">
+            <span style="color:#facc15;">MA5</span> · <span style="color:#f472b6;">MA10</span> · <span style="color:#c084fc;">MA20</span> · <span style="color:#60a5fa;">MA60</span> · <span style="color:#22d3ee;">MA120</span>
+          </div>
+        </div>
+
+        <!-- 主圖 HUD -->
+        <div class="hud-bar mono">
+          <span>HKT <strong id="hsiHudTime" style="color:#fff;">--/-- --:--</strong></span>
+          <span>O <strong id="hsiHudO" style="color:#fff;">--</strong></span>
+          <span>H <strong id="hsiHudH" style="color:var(--bull);">--</strong></span>
+          <span>L <strong id="hsiHudL" style="color:var(--bear);">--</strong></span>
+          <span>C <strong id="hsiHudC" style="color:#fff;">--</strong></span>
+          <span>VOL <strong id="hsiHudV" style="color:#60a5fa;">--</strong></span>
+          <span style="color:#facc15;">VWAP <strong id="hsiHudVWAP">--</strong></span>
+          <span id="hsiHudTD" style="color:#c084fc;">TD9 --</span>
+        </div>
+
+        <!-- 主圖 Canvas -->
+        <div id="hsiCanvasWrapper">
+          <canvas id="hsiCanvas"></canvas>
+        </div>
+
+        <!-- MACD HUD -->
+        <div class="hud-bar mono" style="border-top:1px solid var(--border);border-bottom:none;padding:4px 12px;">
+          <span style="color:#fff;font-weight:700;">MACD(12,26,9)</span>
+          <span style="color:#fb923c;">DIF: <strong id="hsiMacdDif">--</strong></span>
+          <span style="color:#38bdf8;">DEA: <strong id="hsiMacdDea">--</strong></span>
+          <span style="color:#c084fc;">MACD: <strong id="hsiMacdHist">--</strong></span>
+        </div>
+
+        <!-- MACD 副圖 Canvas -->
+        <div id="hsiMacdWrapper">
+          <canvas id="hsiMacdCanvas"></canvas>
+        </div>
+
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--cyan);"></span>1H 關鍵位</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--orange);border-top-style:dotted;"></span>回測極值</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--blue);"></span>入場點數</span>
+            <span class="leg-item"><span class="leg-line" style="border-color:var(--bear);border-top-style:solid;"></span>🛑 止蝕破位線</span>
+          </div>
+          <span>滾輪縮放 · 拖曳平移 · 雙擊重置</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側：恆指 1H 雙向 Retest 風控 + 結構摘要 + 數據與驗收 -->
+    <aside class="right-col">
+      <!-- 1. 恆指 1H 雙向 Retest 紀律與倉位風控 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🛡️ 恆指 1H 雙向 Retest 與止蝕</div>
+          <button id="btnHsiHoldToggle" class="badge-pill" style="background:#1e293b;color:#fff;padding:4px 9px;">
+            + 持倉監控中
+          </button>
+        </div>
+        <div class="risk-body">
+          <!-- 方向切換 -->
+          <div class="seg-group" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+            <button id="btnHsiLong" class="seg-btn active" style="padding:6px 4px;">🐂 好倉（做多/牛/CALL）</button>
+            <button id="btnHsiShort" class="seg-btn" style="padding:6px 4px;">🐻 淡倉（做空/熊/PUT）</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <div class="field-label"><span>合約類別</span></div>
+              <select id="selHsiContract" class="dark-select">
+                <option value="50">大期 ($50/點)</option>
+                <option value="10">細期 ($10/點)</option>
+                <option value="1">期權/牛熊 ($1/點)</option>
+              </select>
+            </div>
+            <div>
+              <div class="field-label"><span>觸發模式</span></div>
+              <select id="selHsiConfirm" class="dark-select">
+                <option value="CLOSE_1H">收 1H 線確認</option>
+                <option value="INSTANT">即時觸價破位</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <div class="field-label"><span style="color:var(--cyan);">1H 關鍵位 (點)</span></div>
+              <input id="inpHsiKey" type="number" step="1" class="text-input mono" />
+            </div>
+            <div>
+              <div class="field-label"><span style="color:#93c5fd;">入場點數 (點)</span></div>
+              <input id="inpHsiEntry" type="number" step="1" class="text-input mono" placeholder="未持倉可留空" />
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+            <div>
+              <div class="field-label"><span>容差(點)</span></div>
+              <input id="inpHsiTol" type="number" step="1" class="text-input mono" value="25" />
+            </div>
+            <div>
+              <div class="field-label"><span>止蝕緩衝</span></div>
+              <input id="inpHsiBuf" type="number" step="1" class="text-input mono" value="35" />
+            </div>
+            <div>
+              <div class="field-label"><span style="color:var(--bear);">硬止蝕</span></div>
+              <input id="inpHsiHard" type="number" step="5" class="text-input mono" value="80" />
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid var(--border);">
+            <span class="mono" style="color:#fda4af;font-weight:700;">止蝕線：<strong id="hsiStopDisplay">--</strong></span>
+            <button id="btnHsiResetStruct" class="btn-primary btn-ghost" style="padding:4px 8px;font-size:11px;">🔄 重置結構</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 神奇九轉 + MACD 狀態摘要卡片 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🧭 神奇九轉 + MACD 結構摘要</div>
+        </div>
+        <div style="padding:10px 12px;">
+          <div id="hsiSummaryBox" class="summary-box">
+            <div>計算中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 恆指 1H 數據源同步與驗收測試 -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">📡 恆指數據同步與測試</div>
+          <div class="seg-group" style="padding:2px;">
+            <button data-hsispd="1" class="seg-btn hsi-spd-btn active-blue">1x</button>
+            <button data-hsispd="5" class="seg-btn hsi-spd-btn">5x</button>
+            <button data-hsispd="20" class="seg-btn hsi-spd-btn">20x</button>
+          </div>
+        </div>
+        <div class="risk-body">
+          <div style="font-size:10px;color:var(--text-dim);line-height:1.45;background:var(--bg-main);padding:7px 9px;border-radius:8px;border:1px solid var(--border);">
+            ℹ️ Finnhub 免費版不涵蓋港期。恆指頁支援：<strong style="color:#fff;">富途 OpenD</strong>（共用 <span class="mono">ws://localhost:8765</span> 接收 HK.HSImain / HK.800000 60M）、<strong style="color:#fff;">手動輸入點數同步</strong>，或下方模擬引擎。
+          </div>
+
+          <div style="display:flex;gap:6px;">
+            <input id="inpHsiManualPrice" type="number" step="1" class="text-input mono" placeholder="手動輸入最新恆指點數..." />
+            <button id="btnHsiManualSync" class="btn-primary btn-blue" style="white-space:nowrap;">同步</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr;gap:6px;padding-top:4px;">
+            <button id="btnHsiTestBounce" class="test-btn" style="background:rgba(0,210,106,0.14);border-color:rgba(0,210,106,0.45);color:var(--bull);">
+              🟢 模擬 1H 回測反彈（入場訊號）
+            </button>
+            <button id="btnHsiTestStop" class="test-btn" style="background:rgba(255,59,92,0.16);border-color:rgba(255,59,92,0.55);color:#fda4af;">
+              🔴 模擬 1H 破位止蝕（全螢幕紅屏警笛）
+            </button>
+            <button id="btnHsiTestTD9" class="test-btn" style="background:rgba(192,132,252,0.16);border-color:rgba(192,132,252,0.5);color:#e9d5ff;">
+              ✨ 模擬神奇九轉 9 轉（潛在轉折）
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==========================================================================
+       數據源設定彈窗
+       ========================================================================== -->
+  <div id="dataModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="panel-head">
+        <div class="panel-title">實時數據源與連線設定</div>
+        <button id="btnCloseModal" style="font-size:20px;color:var(--text-dim);line-height:1;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="mode-grid">
+          <button data-mode="FINNHUB" class="mode-card">
+            <div style="font-weight:800;color:#fff;">Finnhub Live</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">免費 WS 實時串流</div>
+          </button>
+          <button data-mode="FUTU" class="mode-card">
+            <div style="font-weight:800;color:#fff;">富途 OpenD</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">Localhost 零誤差</div>
+          </button>
+          <button data-mode="SIM" class="mode-card active">
+            <div style="font-weight:800;color:#fff;">模擬行情</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">1x/3x/10x 演練</div>
+          </button>
+        </div>
+
+        <div id="paneFinnhub" class="hidden" style="background:var(--bg-main);border:1px solid var(--border);border-radius:11px;padding:12px;">
+          <label for="inpFinnhubKey" style="display:block;font-weight:700;color:var(--bull);margin-bottom:5px;">
+            Finnhub 免費 API Key（自動存於本機）
+          </label>
+          <input id="inpFinnhubKey" type="password" class="text-input mono" placeholder="貼上您的 Finnhub API Key..." />
+          <div id="finnhubStatusTxt" class="mono" style="font-size:11px;color:var(--text-dim);margin-top:6px;">
+            狀態：未連線（支援每 3 秒斷線自動重連）
+          </div>
+        </div>
+
+        <div id="paneFutu" class="hidden" style="background:var(--bg-main);border:1px solid var(--border);border-radius:11px;padding:12px;">
+          <label for="inpFutuUrl" style="display:block;font-weight:700;color:var(--cyan);margin-bottom:5px;">
+            本地富途橋接 WebSocket 網址
+          </label>
+          <input id="inpFutuUrl" type="text" class="text-input mono" value="ws://localhost:8765" />
+          <div id="futuStatusTxt" class="mono" style="font-size:11px;color:var(--text-dim);margin-top:6px;">
+            狀態：尚未連線（支援 snapshot / kline / quote / ping / pong）
+          </div>
+        </div>
+
+        <div id="paneSim" style="background:var(--bg-main);border:1px solid var(--border);border-radius:11px;padding:12px;color:var(--text-dim);font-size:11px;">
+          內建美股七雄開市模擬引擎，配合右側 4 個驗收測試按鈕，開市前即可實測「不追高」、「回測買入」、「盤中插針預警」與「全螢幕紅屏警笛止蝕」。
+        </div>
+      </div>
+      <div style="padding:10px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:rgba(9,12,18,0.6);">
+        <button id="btnCancelModal" class="btn-primary btn-ghost">取消</button>
+        <button id="btnApplyModal" class="btn-primary btn-blue">套用並連線</button>
       </div>
     </div>
   </div>
 
-  <!-- 核心應用程式邏輯 -->
+  <!-- ==========================================================================
+       核心 JavaScript 引擎（純原生 JS，零外部依賴）
+       ========================================================================== -->
   <script>
-    /**
-     * ============================================================================
-     * MAG7 1m Retest 開市終端 (支援 富途 OpenD Localhost WS / Finnhub / 模擬)
-     * ============================================================================
-     */
+    'use strict';
 
-    const STORAGE_KEY = 'mag7_retest_terminal_v2';
-
-    const STATE = {
-      WAITING: 'WAITING',
-      BREAKOUT: 'BREAKOUT',
-      RETESTING: 'RETESTING',
-      BOUNCE: 'BOUNCE',
-      FAILED: 'FAILED'
-    };
-
-    const STATE_UI = {
-      WAITING: { badge: '監測中', cls: 'bg-slate-700/70 text-slate-300 border border-slate-600/50', dot: 'bg-slate-400' },
-      BREAKOUT: { badge: '突破', cls: 'bg-blue-500/20 text-blue-300 border border-blue-500/40', dot: 'bg-blue-400' },
-      RETESTING: { badge: '回測中', cls: 'bg-amber-500/20 text-amber-300 border border-amber-500/50 animate-pulse-warn', dot: 'bg-amber-400' },
-      BOUNCE: { badge: '▲ 反彈確認', cls: 'bg-[#00d084]/20 text-[#00d084] border border-[#00d084]/50', dot: 'bg-[#00d084]' },
-      FAILED: { badge: '▼ 回測失敗', cls: 'bg-[#ff3b5c]/25 text-rose-200 border border-[#ff3b5c]/60 animate-pulse-bear', dot: 'bg-[#ff3b5c]' }
-    };
-
-    const MAG7 = [
-      { symbol: 'NVDA', name: '輝達', base: 141.20, vol: 0.0017 },
-      { symbol: 'AAPL', name: '蘋果', base: 232.50, vol: 0.0009 },
-      { symbol: 'MSFT', name: '微軟', base: 434.80, vol: 0.0010 },
-      { symbol: 'AMZN', name: '亞馬遜', base: 211.40, vol: 0.0013 },
-      { symbol: 'GOOGL', name: 'Alphabet', base: 182.60, vol: 0.0011 },
-      { symbol: 'META', name: 'Meta', base: 598.20, vol: 0.0014 },
-      { symbol: 'TSLA', name: '特斯拉', base: 356.80, vol: 0.0024 }
-    ];
-
-    // 全域狀態
-    const state = {
+    const LS_SETTINGS = 'mag7_retest_stop_settings_v4';
+    const LS_KLINES_PREFIX = 'mag7_retest_stop_klines_';
+    const LS_HSI_STATE = 'mag7_hsi_1h_state_v1';
+// ... existing code ... -->
+    const app = {
+      activePage: 'MAG7', // 'MAG7' | 'HSI'
       selected: 'NVDA',
-      dataMode: 'SIM', // 'FUTU' | 'FINNHUB' | 'SIM'
-      pendingMode: 'SIM',
-      futu: {
-        url: 'ws://localhost:8765',
-        ws: null,
-        connected: false,
-        opendConnected: false,
-        retryCount: 0,
-        retryTimer: null,
-        pingTimer: null,
-        latencyMs: null,
-        manualDisconnect: false
-      },
-      finnhub: {
-        apiKey: '',
-        ws: null,
-        connected: false,
-        retryCount: 0,
-        retryTimer: null
-      },
-      sim: {
-        running: true,
-        speed: 1,
-        secondsLeft: 60,
-        timerId: null
-      },
-      risk: {
-        stopMode: 'CLOSE_1M', // 'CLOSE_1M' | 'INSTANT'
-        tolerancePct: 0.15,
-        stopBufferPct: 0.12,
-        bouncePct: 0.18
-      },
-      soundEnabled: true,
-      notifyEnabled: false,
-      logFilter: 'ALL',
-      logs: [],
-      criticalSymbol: null,
-      heldMap: { NVDA: true },
+// ... existing code ... -->
+      activeBuySym: null,
       stocks: {},
-      chart: {
-        visibleCount: 46,
-        scrollOffset: 0,
-        mouseX: -1,
-        mouseY: -1,
-        isDragging: false,
-        dragStartX: 0,
-        dragStartOffset: 0
+      chart: { visible: 46, offset: 0, mx: -1, my: -1, dragging: false, dragX: 0, dragOff: 0 },
+      hsi: {
+        activeSym: 'HSImain', // 'HSImain' | 'HSI'
+        direction: 'LONG',    // 'LONG' | 'SHORT'
+        holding: false,
+        contractMult: 50,
+        confirmMode: 'CLOSE_1H', // 'CLOSE_1H' | 'INSTANT'
+        keyLevel: 22780,
+        entryPrice: null,
+        retestExtreme: null,
+        tolPts: 25,
+        bufPts: 35,
+        hardPts: 80,
+        state: 'WAIT',
+        stopReason: '',
+        preWarnNotified: false,
+        indicators: { MA: true, EMA: false, BOLL: true, TD9: true, VWAP: true },
+        drawMode: false,
+        lines: [],
+        simSpeed: 1,
+        simSecLeft: 3600,
+        simTimer: null,
+        data: {
+          HSImain: { name: '恆指期貨主連', open: 22765, high: 22812, low: 22542, prevClose: 22772, lastPrice: 22801, premium: 28, vol: 41651, candles: [] },
+          HSI: { name: '恆生指數現貨', open: 22740, high: 22795, low: 22520, prevClose: 22724, lastPrice: 22773.48, premium: 0, vol: 0, candles: [] }
+        },
+        chart: { visible: 52, offset: 0, mx: -1, my: -1, dragging: false, dragX: 0, dragOff: 0 }
       }
     };
-
-    // --------------------------------------------------------------------------
-    // 1. localStorage 持久化（防誤按 F5 清空持倉與風控設定）
-    // --------------------------------------------------------------------------
-    function loadPersistedSettings() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (saved.futuUrl) state.futu.url = saved.futuUrl;
-        if (saved.finnhubKey) state.finnhub.apiKey = saved.finnhubKey;
-        if (saved.heldMap && typeof saved.heldMap === 'object') state.heldMap = saved.heldMap;
-        if (saved.risk) {
-          state.risk = { ...state.risk, ...saved.risk };
-        }
-      } catch (e) {}
+// ... existing code ... -->
+      // 更新 1m 收線倒數與破位預警倒數
+      const rem = getRemainingSec();
+      document.getElementById('candleCountdown').textContent = `00:${String(rem).padStart(2, '0')}`;
+      if (app.activePreWarnSym && app.activePreWarnSym !== 'HSI_PAGE') {
+        document.getElementById('preWarnHeadline').textContent = `盤中跌穿止蝕線！剩餘 ${rem} 秒收線・準備平倉`;
+      }
+      updateHsiSessionClock(now);
     }
 
-    function savePersistedSettings() {
+    function updateHsiSessionClock(now) {
+      const hkParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Hong_Kong', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).formatToParts(now);
+      const gp = t => hkParts.find(p => p.type === t)?.value || '';
+      const wd = gp('weekday');
+      const hh = parseInt(gp('hour'), 10), mm = parseInt(gp('minute'), 10), ss = parseInt(gp('second'), 10);
+      const mins = hh * 60 + mm;
+      const badge = document.getElementById('hsiSessionBadge');
+      if (badge) {
+        if (wd === 'Sat' && mins >= 180 || wd === 'Sun') {
+          badge.textContent = '🌙 港期週末休市';
+          badge.style.cssText = 'background:#1e293b;color:#94a3b8;';
+        } else if (mins >= 555 && mins < 720) {
+          badge.textContent = '🟢 日市早盤 (09:15-12:00)';
+          badge.style.cssText = 'background:rgba(0,210,106,0.18);color:#00d26a;border:1px solid rgba(0,210,106,0.45);';
+        } else if (mins >= 780 && mins < 990) {
+          badge.textContent = '🟢 午市交易 (13:00-16:30)';
+          badge.style.cssText = 'background:rgba(0,210,106,0.18);color:#00d26a;border:1px solid rgba(0,210,106,0.45);';
+        } else if (mins >= 1035 || mins < 180) {
+          badge.textContent = '🌙 夜市交易 (17:15-03:00)';
+          badge.style.cssText = 'background:rgba(99,102,241,0.22);color:#a5b4fc;border:1px solid rgba(99,102,241,0.45);';
+        } else {
+          badge.textContent = '⏸ 午休 / 轉市時段';
+          badge.style.cssText = 'background:rgba(245,158,11,0.2);color:#fcd34d;border:1px solid rgba(245,158,11,0.45);';
+        }
+      }
+      const rem1H = (59 - mm) * 60 + (60 - ss);
+      const rm = String(Math.floor(rem1H / 60)).padStart(2, '0');
+      const rs = String(rem1H % 60).padStart(2, '0');
+      const cdEl = document.getElementById('hsiCountdown');
+      if (cdEl) cdEl.textContent = `${rm}:${rs}`;
+      if (app.activePreWarnSym === 'HSI_PAGE') {
+        document.getElementById('preWarnHeadline').textContent = `恆指 1H 盤中插針破位！剩餘 ${rm}:${rs} 收小時線・準備平倉`;
+      }
+    }
+// ... existing code ... -->
+            } else if (msg.type === 'snapshot' && msg.data) {
+              Object.keys(msg.data).forEach(sym => {
+                if (sym === 'HSImain' || sym === 'HK.HSImain' || sym === 'HSI' || sym === 'HK.800000') {
+                  ingestHsiExternalSnapshot(sym, msg.data[sym]);
+                  return;
+                }
+                const st = app.stocks[sym], d = msg.data[sym];
+// ... existing code ... -->
+              renderAll();
+              if (app.activePage === 'HSI') renderHsiAll();
+            } else if (msg.type === 'kline' && msg.symbol && msg.candle) {
+              if (msg.symbol.includes('HSI') || msg.symbol.includes('800000')) {
+                ingestHsiExternalKline(msg.symbol, msg.candle);
+                return;
+              }
+              const st = app.stocks[msg.symbol];
+// ... existing code ... -->
+              renderAll();
+            } else if (msg.type === 'quote' && msg.symbol && typeof msg.price === 'number') {
+              if (msg.symbol.includes('HSI') || msg.symbol.includes('800000')) {
+                applyHsiPriceTick(msg.symbol.includes('800000') ? 'HSI' : 'HSImain', msg.price, false);
+                return;
+              }
+              const st = app.stocks[msg.symbol];
+// ... existing code ... -->
+      // 三大橫幅按鈕
+      document.getElementById('btnCritFocus').onclick = () => {
+        if (app.activeCriticalSym === 'HSI_PAGE') switchPage('HSI');
+        else if (app.activeCriticalSym) { switchPage('MAG7'); selectStock(app.activeCriticalSym); }
+      };
+      document.getElementById('btnCritMute').onclick = () => { app.criticalMuted = true; stopSirenLoop(); };
+      document.getElementById('btnCritConfirmExit').onclick = () => {
+        if (app.activeCriticalSym === 'HSI_PAGE') confirmHsiStopExit();
+        else if (app.activeCriticalSym) confirmStopExit(app.activeCriticalSym);
+      };
+
+      document.getElementById('btnPreWarnFocus').onclick = () => {
+        if (app.activePreWarnSym === 'HSI_PAGE') switchPage('HSI');
+        else if (app.activePreWarnSym) { switchPage('MAG7'); selectStock(app.activePreWarnSym); }
+      };
+      document.getElementById('btnPreWarnDismiss').onclick = hidePreWarnBanner;
+
+      document.getElementById('btnBuyConfirmHold').onclick = () => {
+        if (app.activeBuySym === 'HSI_PAGE') confirmHsiHold();
+        else if (app.activeBuySym) confirmBoughtCall(app.activeBuySym);
+      };
+      document.getElementById('btnBuyFocus').onclick = () => {
+        if (app.activeBuySym === 'HSI_PAGE') switchPage('HSI');
+        else if (app.activeBuySym) { switchPage('MAG7'); selectStock(app.activeBuySym); }
+      };
+      document.getElementById('btnBuyDismiss').onclick = () => document.getElementById('buyBanner').classList.add('hidden');
+// ... existing code ... -->
+    // --------------------------------------------------------------------------
+    // 13. 第二頁：恆指小時圖 (HSImain 1H) 核心引擎、指標計算與雙層 Canvas
+    // --------------------------------------------------------------------------
+    function switchPage(page) {
+      app.activePage = page;
+      document.getElementById('pageMag7').classList.toggle('hidden', page !== 'MAG7');
+      document.getElementById('pageHsi').classList.toggle('hidden', page !== 'HSI');
+      document.getElementById('tabMag7').classList.toggle('active', page === 'MAG7');
+      document.getElementById('tabHsi').classList.toggle('active', page === 'HSI');
+      if (page === 'MAG7') {
+        resizeCanvas();
+        renderAll();
+      } else {
+        resizeHsiCanvases();
+        renderHsiAll();
+      }
+    }
+
+    function saveHsiState() {
       try {
-        const heldMap = {};
-        Object.values(state.stocks).forEach(s => {
-          if (s.heldCall) heldMap[s.symbol] = true;
-        });
-        state.heldMap = heldMap;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          futuUrl: state.futu.url,
-          finnhubKey: state.finnhub.apiKey,
-          heldMap,
-          risk: state.risk
+        localStorage.setItem(LS_HSI_STATE, JSON.stringify({
+          activeSym: app.hsi.activeSym,
+          direction: app.hsi.direction,
+          holding: app.hsi.holding,
+          contractMult: app.hsi.contractMult,
+          confirmMode: app.hsi.confirmMode,
+          keyLevel: app.hsi.keyLevel,
+          entryPrice: app.hsi.entryPrice,
+          retestExtreme: app.hsi.retestExtreme,
+          tolPts: app.hsi.tolPts,
+          bufPts: app.hsi.bufPts,
+          hardPts: app.hsi.hardPts,
+          indicators: app.hsi.indicators,
+          lines: app.hsi.lines
         }));
       } catch (e) {}
     }
 
-    // --------------------------------------------------------------------------
-    // 2. Web Audio API 音效引擎
-    // --------------------------------------------------------------------------
-    const AudioFX = {
-      ctx: null,
-      ensure() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
+    function initHsiData() {
+      try {
+        const raw = localStorage.getItem(LS_HSI_STATE);
+        if (raw) {
+          const s = JSON.parse(raw);
+          Object.assign(app.hsi, {
+            activeSym: s.activeSym || 'HSImain',
+            direction: s.direction || 'LONG',
+            holding: Boolean(s.holding),
+            contractMult: Number(s.contractMult || 50),
+            confirmMode: s.confirmMode || 'CLOSE_1H',
+            keyLevel: Number(s.keyLevel || 22780),
+            entryPrice: s.entryPrice != null ? Number(s.entryPrice) : null,
+            retestExtreme: s.retestExtreme != null ? Number(s.retestExtreme) : null,
+            tolPts: Number(s.tolPts || 25),
+            bufPts: Number(s.bufPts || 35),
+            hardPts: Number(s.hardPts || 80),
+            indicators: Object.assign({}, app.hsi.indicators, s.indicators || {}),
+            lines: Array.isArray(s.lines) ? s.lines : []
+          });
         }
-        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-      },
-      tone(freq, start, dur, type = 'triangle', vol = 0.14) {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(start);
-        osc.stop(start + dur + 0.02);
-      },
-      playBounce() {
-        if (!state.soundEnabled) return;
-        try {
-          this.ensure();
-          const t = this.ctx.currentTime;
-          this.tone(523.25, t, 0.12, 'triangle', 0.14);
-          this.tone(659.25, t + 0.09, 0.12, 'triangle', 0.15);
-          this.tone(783.99, t + 0.18, 0.18, 'triangle', 0.16);
-        } catch (e) {}
-      },
-      playFail(isHeldCall = false) {
-        if (!state.soundEnabled) return;
-        try {
-          this.ensure();
-          const repeats = isHeldCall ? 3 : 1;
-          const base = this.ctx.currentTime;
-          for (let r = 0; r < repeats; r++) {
-            const off = r * 0.40;
-            this.tone(isHeldCall ? 880 : 392, base + off, 0.14, isHeldCall ? 'sawtooth' : 'triangle', 0.13);
-            this.tone(isHeldCall ? 440 : 293.66, base + off + 0.15, 0.20, isHeldCall ? 'sawtooth' : 'triangle', 0.15);
-          }
-        } catch (e) {}
-      }
-    };
+      } catch (e) {}
 
-    // --------------------------------------------------------------------------
-    // 3. 雙時區時鐘與美股開市倒數（自動處理夏令/冬令時）
-    // --------------------------------------------------------------------------
-    function updateClocks() {
-      const now = new Date();
-      document.getElementById('clockET').textContent = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      }).format(now);
-      document.getElementById('clockHKT').textContent = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      }).format(now);
-
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      }).formatToParts(now);
-      const getP = t => parts.find(p => p.type === t)?.value || '';
-      const wd = getP('weekday');
-      const sec = parseInt(getP('hour'), 10) * 3600 + parseInt(getP('minute'), 10) * 60 + parseInt(getP('second'), 10);
-      const openSec = 9 * 3600 + 30 * 60;
-      const closeSec = 16 * 3600;
-      const preSec = 4 * 3600;
-
-      const badge = document.getElementById('marketSessionBadge');
-      if (wd === 'Sat' || wd === 'Sun') {
-        badge.textContent = '休市 (週末)';
-        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-slate-800 text-slate-400';
-      } else if (sec >= openSec && sec < closeSec) {
-        badge.textContent = '🟢 開市交易中';
-        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-[#00d084]/20 text-[#00d084] border border-[#00d084]/40';
-      } else if (sec >= preSec && sec < openSec) {
-        const d = openSec - sec;
-        badge.textContent = `⏳ 盤前倒數 ${String(Math.floor(d/3600)).padStart(2,'0')}:${String(Math.floor((d%3600)/60)).padStart(2,'0')}:${String(d%60).padStart(2,'0')}`;
-        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
-      } else {
-        badge.textContent = '🌙 盤後／休市';
-        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
-      }
-    }
-
-    // 格式化工具（統一支援 Unix 秒轉 HKT / ET）
-    const fmtP = v => (v == null || isNaN(v)) ? '--' : Number(v).toFixed(2);
-    const fmtVol = v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v || 0));
-    const fmtHM = (unixSec, tz = 'Asia/Hong_Kong') => new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false
-    }).format(new Date(unixSec * 1000));
-    const fmtHMS = ms => new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-    }).format(new Date(ms));
-
-    // 重新計算整段日內 VWAP
-    function recomputeVWAP(stock) {
-      let cumPV = 0, cumV = 0;
-      stock.candles.forEach(c => {
-        const typ = (c.high + c.low + c.close) / 3;
-        const vol = Math.max(1, c.volume || 1);
-        cumPV += typ * vol;
-        cumV += vol;
-        c.vwap = cumPV / cumV;
-      });
-      stock.cumPV = cumPV;
-      stock.cumV = cumV;
-    }
-
-    // --------------------------------------------------------------------------
-    // 4. 初始化七雄資料（Unix 秒時間戳）
-    // --------------------------------------------------------------------------
-    function initMarketData() {
-      const curMinSec = Math.floor(Date.now() / 60000) * 60;
-      const count = 42;
-
-      MAG7.forEach((cfg, idx) => {
+      // 產生擬真 120 支 1 小時 K 線（末端收於參考基準 22,801 / 22,773.48）
+      const nowHr = Math.floor(Date.now() / 3600000) * 3600;
+      ['HSImain', 'HSI'].forEach(sym => {
+        const target = sym === 'HSImain' ? 22801 : 22773.48;
         const candles = [];
-        let p = cfg.base;
-        for (let i = count; i >= 1; i--) {
-          const ts = curMinSec - i * 60;
-          const o = p;
-          const drift = (Math.random() - 0.49) * cfg.vol * p;
-          const c = Math.max(1, Number((o + drift).toFixed(2)));
-          const h = Number((Math.max(o, c) + Math.random() * cfg.vol * p * 0.7).toFixed(2));
-          const l = Number((Math.min(o, c) - Math.random() * cfg.vol * p * 0.7).toFixed(2));
-          const v = Math.floor(85000 + Math.random() * 240000);
-          candles.push({ time: ts, open: o, high: h, low: l, close: c, volume: v, vwap: c, marker: null });
+        let p = target - 190;
+        for (let i = 119; i >= 1; i--) {
+          const ts = nowHr - i * 3600;
+          const drift = (target - p) * 0.035;
+          const o = Math.round(p);
+          const c = Math.round(o + drift + (Math.random() - 0.48) * 65);
+          const h = Math.round(Math.max(o, c) + Math.random() * 42);
+          const l = Math.round(Math.min(o, c) - Math.random() * 42);
+          const v = Math.floor(1800 + Math.random() * 5200);
+          candles.push({ time: ts, open: o, high: h, low: l, close: c, volume: v, marker: null });
           p = c;
         }
-        candles.push({ time: curMinSec, open: p, high: p, low: p, close: p, volume: 18000, vwap: p, marker: null });
-
-        const openIdx = Math.max(0, candles.length - 16);
-        const orb1 = Number(candles[openIdx].high.toFixed(2));
-        const orb5 = Number(Math.max(...candles.slice(openIdx, openIdx + 5).map(c => c.high)).toFixed(2));
-        const pmh = Number(Math.max(...candles.slice(0, openIdx).map(c => c.high)).toFixed(2));
-
-        const stock = {
-          symbol: cfg.symbol,
-          name: cfg.name,
-          vol: cfg.vol,
-          prevClose: candles[0].open,
-          lastPrice: p,
-          candles,
-          cumPV: 0,
-          cumV: 0,
-          levels: { PMH: pmh, ORB1: orb1, ORB5: orb5, MANUAL: pmh },
-          klMode: 'PMH',
-          keyLevel: pmh,
-          heldCall: Boolean(state.heldMap[cfg.symbol]),
-          retestState: STATE.WAITING,
-          cooldown: 0,
-          simBias: idx % 2 === 0 ? 0.25 : -0.15,
-          simTicks: 0
-        };
-        recomputeVWAP(stock);
-        state.stocks[cfg.symbol] = stock;
+        candles.push({ time: nowHr, open: Math.round(p), high: Math.max(Math.round(p), Math.round(target + 11)), low: Math.min(Math.round(p), Math.round(target - 18)), close: target, volume: 2150, marker: null });
+        app.hsi.data[sym].candles = candles;
+        computeHsiIndicators(candles);
       });
     }
 
-    function getStopLine(keyLevel) {
-      return Number((keyLevel * (1 - state.risk.stopBufferPct / 100)).toFixed(2));
-    }
-
-    // --------------------------------------------------------------------------
-    // 5. Retest 狀態機核心判定
-    // --------------------------------------------------------------------------
-    function evaluateRetest(stock, isCandleClose = false) {
-      if (!stock.candles.length || !stock.keyLevel) return;
-      const candle = stock.candles[stock.candles.length - 1];
-      const price = candle.close;
-      const key = stock.keyLevel;
-      const tol = key * (state.risk.tolerancePct / 100);
-      const stopLine = getStopLine(key);
-      const bounceTarget = key * (1 + state.risk.bouncePct / 100);
-
-      if (stock.retestState === STATE.BOUNCE || stock.retestState === STATE.FAILED) {
-        if (stock.cooldown > 0) {
-          stock.cooldown--;
-          if (stock.cooldown === 0) stock.retestState = STATE.WAITING;
-        }
-        return;
-      }
-
-      if (stock.retestState === STATE.WAITING) {
-        if (price > key + tol * 0.7) {
-          stock.retestState = STATE.BREAKOUT;
-          if (!candle.marker) candle.marker = { type: 'BO', label: 'BO' };
-        }
-        return;
-      }
-
-      if (stock.retestState === STATE.BREAKOUT) {
-        if (candle.low <= key + tol && price >= stopLine) {
-          stock.retestState = STATE.RETESTING;
-        } else if (price < stopLine && (state.risk.stopMode === 'INSTANT' || isCandleClose)) {
-          triggerSignal(stock, 'FAIL', '急殺跌穿關鍵位與止蝕線，立即止蝕走 CALL');
-        }
-        return;
-      }
-
-      if (stock.retestState === STATE.RETESTING) {
-        if (candle.low <= key + tol && price >= bounceTarget) {
-          triggerSignal(stock, 'BOUNCE', '回測關鍵位企穩反彈確認，繼續揸住 CALL');
-          return;
-        }
-        if (price < stopLine) {
-          if (state.risk.stopMode === 'INSTANT') {
-            triggerSignal(stock, 'FAIL', '【即時觸價】跌穿止蝕失效線，立即止蝕平倉 CALL');
-          } else if (isCandleClose) {
-            triggerSignal(stock, 'FAIL', '【1m 收線確認】實體跌穿止蝕線，回測失敗立即止蝕 CALL');
-          }
-        }
-      }
-    }
-
-    function triggerSignal(stock, type, reason) {
-      const candle = stock.candles[stock.candles.length - 1];
-      const now = Date.now();
-      const stopLine = getStopLine(stock.keyLevel);
-
-      if (type === 'BOUNCE') {
-        stock.retestState = STATE.BOUNCE;
-        if (candle) candle.marker = { type: 'BOUNCE', label: '▲ 反彈' };
-        AudioFX.playBounce();
-      } else {
-        stock.retestState = STATE.FAILED;
-        if (candle) candle.marker = { type: 'FAIL', label: '▼ 失敗' };
-        AudioFX.playFail(stock.heldCall);
-        if (stock.heldCall) {
-          state.criticalSymbol = stock.symbol;
-          document.getElementById('criticalSymbol').textContent = stock.symbol;
-          document.getElementById('criticalDetail').textContent =
-            `現價 $${fmtP(stock.lastPrice)} · 跌穿關鍵位 $${fmtP(stock.keyLevel)}（止蝕線 $${fmtP(stopLine)}）`;
-          document.getElementById('criticalBanner').classList.remove('hidden');
-        }
-      }
-
-      stock.cooldown = 16;
-      const item = {
-        time: now,
-        symbol: stock.symbol,
-        type,
-        price: stock.lastPrice,
-        keyLevel: stock.keyLevel,
-        heldCall: stock.heldCall,
-        reason
+    function computeHsiIndicators(candles) {
+      const n = candles.length;
+      if (!n) return;
+      const calcSMA = (period, idx) => {
+        if (idx < period - 1) return null;
+        let sum = 0;
+        for (let j = idx - period + 1; j <= idx; j++) sum += candles[j].close;
+        return sum / period;
       };
-      state.logs.unshift(item);
-      if (state.logs.length > 80) state.logs.pop();
+      const k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10;
+      const k30 = 2 / 31, k60 = 2 / 61, k120 = 2 / 121;
+      let ema12 = candles[0].close, ema26 = candles[0].close, dea = 0;
+      let ema30 = candles[0].close, ema60 = candles[0].close, ema120 = candles[0].close;
+      let pv = 0, tv = 0, tdUp = 0, tdDn = 0;
 
-      renderLogs();
-      showToast(item);
-      pushDesktopNotify(item);
-    }
+      for (let i = 0; i < n; i++) {
+        const c = candles[i];
+        // MA
+        c.ma5 = calcSMA(5, i);
+        c.ma10 = calcSMA(10, i);
+        c.ma20 = calcSMA(20, i);
+        c.ma60 = calcSMA(60, i);
+        c.ma120 = calcSMA(120, i);
 
-    function showToast(item) {
-      const box = document.getElementById('toastContainer');
-      const isB = item.type === 'BOUNCE';
-      const el = document.createElement('div');
-      el.className = `toast-enter pointer-events-auto cursor-pointer rounded-2xl p-3 shadow-2xl border backdrop-blur-md transition hover:scale-[1.02] ${
-        isB ? 'bg-[#0b241c]/95 border-[#00d084]/60 text-emerald-100' : 'bg-[#2c1114]/95 border-[#ff3b5c]/70 text-rose-100'
-      }`;
-      el.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-1.5 text-xs font-black">
-              <span>${isB ? '▲' : '▼'} ${item.symbol}</span>
-              ${item.heldCall ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/30 text-blue-200 text-[10px]">揸緊 CALL</span>' : ''}
-              <span class="px-1.5 py-0.5 rounded text-[10px] ${isB ? 'bg-[#00d084]/25 text-[#00d084]' : 'bg-[#ff3b5c]/35 text-rose-200'}">
-                ${isB ? '反彈確認' : '失敗止蝕'}
-              </span>
-            </div>
-            <p class="text-[11px] opacity-90 mt-1">${item.reason}</p>
-            <div class="text-[10px] font-mono tabular-nums opacity-75 mt-1">現價 $${fmtP(item.price)} · 關鍵位 $${fmtP(item.keyLevel)}</div>
-          </div>
-          <span class="text-[10px] font-mono opacity-60">${fmtHMS(item.time)}</span>
-        </div>
-      `;
-      el.addEventListener('click', () => { selectStock(item.symbol); el.remove(); });
-      box.prepend(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 6500);
-    }
+        // EMA
+        ema30 = i === 0 ? c.close : c.close * k30 + ema30 * (1 - k30);
+        ema60 = i === 0 ? c.close : c.close * k60 + ema60 * (1 - k60);
+        ema120 = i === 0 ? c.close : c.close * k120 + ema120 * (1 - k120);
+        c.ema30 = ema30; c.ema60 = ema60; c.ema120 = ema120;
 
-    function pushDesktopNotify(item) {
-      if (!state.notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
-      const isB = item.type === 'BOUNCE';
-      try {
-        const n = new Notification(
-          isB ? `▲ ${item.symbol} 回測反彈！繼續揸住 CALL` : `🚨 ${item.symbol} 回測失敗！立即止蝕 CALL`,
-          { body: `現價 $${fmtP(item.price)} | 關鍵位 $${fmtP(item.keyLevel)}\n${item.reason}` }
-        );
-        n.onclick = () => { window.focus(); selectStock(item.symbol); };
-      } catch (e) {}
-    }
-
-    // --------------------------------------------------------------------------
-    // 6. 富途 OpenD Localhost WebSocket 協議實作（含自動重連與延遲 Ping/Pong）
-    // --------------------------------------------------------------------------
-    function connectFutuLocalhost() {
-      disconnectFutuLocalhost(false);
-      state.futu.manualDisconnect = false;
-      const url = state.futu.url.trim() || 'ws://localhost:8765';
-      const statusEl = document.getElementById('futuDetailStatus');
-      statusEl.textContent = `狀態：正在連線至 ${url} ...`;
-      updateSourcePill('CONNECTING');
-
-      try {
-        const ws = new WebSocket(url);
-        state.futu.ws = ws;
-
-        ws.onopen = () => {
-          state.futu.connected = true;
-          state.futu.retryCount = 0;
-          statusEl.textContent = `狀態：已連線至 ${url}（等待 Snapshot...）`;
-          updateSourcePill('CONNECTED');
-
-          // 每 15 秒發送 ping 計算延遲
-          if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
-          const sendPing = () => {
-            if (ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
-            }
-          };
-          sendPing();
-          state.futu.pingTimer = setInterval(sendPing, 15000);
-        };
-
-        ws.onmessage = evt => {
-          try {
-            const msg = JSON.parse(evt.data);
-            handleFutuMessage(msg);
-          } catch (e) {}
-        };
-
-        ws.onerror = () => {
-          statusEl.textContent = `狀態：無法連上 ${url}（請確認本地 futu_opend_bridge.py 已啟動）`;
-          updateSourcePill('ERROR');
-        };
-
-        ws.onclose = () => {
-          state.futu.connected = false;
-          state.futu.latencyMs = null;
-          if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
-          if (state.dataMode === 'FUTU' && !state.futu.manualDisconnect) {
-            state.futu.retryCount++;
-            statusEl.textContent = `狀態：已離線，3 秒後自動重連（第 ${state.futu.retryCount} 次重試）...`;
-            updateSourcePill('ERROR');
-            state.futu.retryTimer = setTimeout(() => {
-              if (state.dataMode === 'FUTU' && !state.futu.manualDisconnect) connectFutuLocalhost();
-            }, 3000);
-          }
-        };
-      } catch (e) {
-        statusEl.textContent = `狀態：無效的 WebSocket 網址 ${url}`;
-        updateSourcePill('ERROR');
-      }
-    }
-
-    function disconnectFutuLocalhost(isManual = true) {
-      if (isManual) state.futu.manualDisconnect = true;
-      if (state.futu.retryTimer) clearTimeout(state.futu.retryTimer);
-      if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
-      if (state.futu.ws) {
-        try { state.futu.ws.close(); } catch (e) {}
-        state.futu.ws = null;
-      }
-      state.futu.connected = false;
-      state.futu.latencyMs = null;
-      if (isManual) {
-        document.getElementById('futuDetailStatus').textContent = '狀態：已手動斷開連線';
-        updateSourcePill('ERROR');
-      }
-    }
-
-    function handleFutuMessage(msg) {
-      const type = msg.type;
-
-      // (a) snapshot：載入七雄歷史 1m K 線與 PMH/ORB1/ORB5
-      if (type === 'snapshot' && msg.data) {
-        Object.keys(msg.data).forEach(sym => {
-          const stock = state.stocks[sym];
-          const d = msg.data[sym];
-          if (!stock || !d) return;
-
-          if (Array.isArray(d.candles) && d.candles.length) {
-            stock.candles = d.candles.map(c => ({
-              time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
-              volume: c.volume || 0, vwap: c.close, marker: null
-            }));
-            recomputeVWAP(stock);
-          }
-          if (d.pmh != null) stock.levels.PMH = Number(d.pmh);
-          if (d.orb1 != null) stock.levels.ORB1 = Number(d.orb1);
-          if (d.orb5 != null) stock.levels.ORB5 = Number(d.orb5);
-          if (d.prev_close != null) stock.prevClose = Number(d.prev_close);
-          if (d.last_price != null) stock.lastPrice = Number(d.last_price);
-          else if (stock.candles.length) stock.lastPrice = stock.candles[stock.candles.length - 1].close;
-
-          // 若目前模式不是手動鎖定，自動更新關鍵位
-          if (stock.klMode !== 'MANUAL' && stock.levels[stock.klMode] != null) {
-            stock.keyLevel = stock.levels[stock.klMode];
-          }
-          evaluateRetest(stock, false);
-        });
-        document.getElementById('futuDetailStatus').textContent = `狀態：已同步 Snapshot（來源：${msg.source || 'futu_opend'}）`;
-        renderAll();
-        return;
-      }
-
-      // (b) kline：原地更新或收線推入新 K 線
-      if (type === 'kline' && msg.symbol && msg.candle) {
-        const stock = state.stocks[msg.symbol];
-        if (!stock) return;
-        const c = msg.candle;
-        const candles = stock.candles;
-        const last = candles[candles.length - 1];
-
-        if (msg.pmh != null) stock.levels.PMH = Number(msg.pmh);
-        if (msg.orb1 != null) stock.levels.ORB1 = Number(msg.orb1);
-        if (msg.orb5 != null) stock.levels.ORB5 = Number(msg.orb5);
-        if (stock.klMode !== 'MANUAL' && stock.levels[stock.klMode] != null) {
-          stock.keyLevel = stock.levels[stock.klMode];
-        }
-
-        if (last && c.time === last.time) {
-          last.open = c.open; last.high = c.high; last.low = c.low; last.close = c.close; last.volume = c.volume || 0;
-          stock.lastPrice = c.close;
-          recomputeVWAP(stock);
-          evaluateRetest(stock, false);
-        } else if (!last || c.time > last.time) {
-          // 上一根 K 線正式收線，觸發「收 1m 線確認」
-          if (last) evaluateRetest(stock, true);
-          candles.push({
-            time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
-            volume: c.volume || 0, vwap: c.close, marker: null
-          });
-          if (candles.length > 180) candles.shift();
-          stock.lastPrice = c.close;
-          recomputeVWAP(stock);
-          evaluateRetest(stock, false);
-        }
-        renderAll();
-        return;
-      }
-
-      // (c) quote：即時更新最新價與未收線 K 線，即時模式立刻判斷止蝕
-      if (type === 'quote' && msg.symbol && typeof msg.price === 'number') {
-        const stock = state.stocks[msg.symbol];
-        if (!stock) return;
-        stock.lastPrice = msg.price;
-        if (msg.prev_close != null) stock.prevClose = Number(msg.prev_close);
-        if (msg.pmh != null) {
-          stock.levels.PMH = Number(msg.pmh);
-          if (stock.klMode === 'PMH') stock.keyLevel = stock.levels.PMH;
-        }
-        const last = stock.candles[stock.candles.length - 1];
-        if (last) {
-          last.close = msg.price;
-          if (msg.price > last.high) last.high = msg.price;
-          if (msg.price < last.low) last.low = msg.price;
-        }
-        if (state.risk.stopMode === 'INSTANT') {
-          evaluateRetest(stock, false);
-        }
-        renderAll();
-        return;
-      }
-
-      // (d) status & pong
-      if (type === 'status') {
-        state.futu.opendConnected = Boolean(msg.opend_connected);
-        document.getElementById('futuDetailStatus').textContent = `狀態：${msg.message || (state.futu.opendConnected ? 'OpenD 已連線' : 'OpenD 未連線')}`;
-        updateSourcePill(state.futu.opendConnected ? 'CONNECTED' : 'CONNECTING');
-      } else if (type === 'pong' && msg.ts) {
-        state.futu.latencyMs = Math.max(1, Date.now() - Number(msg.ts));
-        updateSourcePill(state.futu.connected ? 'CONNECTED' : 'ERROR');
-      }
-    }
-
-    // --------------------------------------------------------------------------
-    // 7. Finnhub Live WebSocket（含自動重連）
-    // --------------------------------------------------------------------------
-    function connectFinnhubWS() {
-      disconnectFinnhubWS();
-      const key = state.finnhub.apiKey.trim();
-      const statusEl = document.getElementById('finnhubDetailStatus');
-      if (!key) {
-        statusEl.textContent = '狀態：請輸入 Finnhub API Key';
-        updateSourcePill('ERROR');
-        return;
-      }
-      statusEl.textContent = '狀態：正在連線至 Finnhub WS...';
-      updateSourcePill('CONNECTING');
-
-      try {
-        const ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
-        state.finnhub.ws = ws;
-        ws.onopen = () => {
-          state.finnhub.connected = true;
-          state.finnhub.retryCount = 0;
-          statusEl.textContent = '狀態：已連線，即時訂閱美股七雄成交中';
-          updateSourcePill('CONNECTED');
-          MAG7.forEach(m => ws.send(JSON.stringify({ type: 'subscribe', symbol: m.symbol })));
-        };
-        ws.onmessage = evt => {
-          try {
-            const msg = JSON.parse(evt.data);
-            if (msg.type === 'trade' && Array.isArray(msg.data)) {
-              msg.data.forEach(tr => {
-                const stock = state.stocks[tr.s];
-                if (!stock || typeof tr.p !== 'number') return;
-                const minSec = Math.floor((tr.t || Date.now()) / 60000) * 60;
-                const last = stock.candles[stock.candles.length - 1];
-                stock.lastPrice = tr.p;
-                if (!last || minSec > last.time) {
-                  if (last) evaluateRetest(stock, true);
-                  stock.candles.push({ time: minSec, open: tr.p, high: tr.p, low: tr.p, close: tr.p, volume: tr.v || 100, vwap: tr.p, marker: null });
-                  if (stock.candles.length > 180) stock.candles.shift();
-                } else {
-                  last.close = tr.p;
-                  if (tr.p > last.high) last.high = tr.p;
-                  if (tr.p < last.low) last.low = tr.p;
-                  last.volume += (tr.v || 100);
-                }
-                recomputeVWAP(stock);
-                evaluateRetest(stock, false);
-              });
-              renderAll();
-            }
-          } catch (e) {}
-        };
-        ws.onclose = () => {
-          state.finnhub.connected = false;
-          if (state.dataMode === 'FINNHUB') {
-            state.finnhub.retryCount++;
-            statusEl.textContent = `狀態：連線中斷，3 秒後重試（第 ${state.finnhub.retryCount} 次）...`;
-            updateSourcePill('ERROR');
-            state.finnhub.retryTimer = setTimeout(() => {
-              if (state.dataMode === 'FINNHUB') connectFinnhubWS();
-            }, 3000);
-          }
-        };
-      } catch (e) {
-        updateSourcePill('ERROR');
-      }
-    }
-
-    function disconnectFinnhubWS() {
-      if (state.finnhub.retryTimer) clearTimeout(state.finnhub.retryTimer);
-      if (state.finnhub.ws) {
-        try { state.finnhub.ws.close(); } catch (e) {}
-        state.finnhub.ws = null;
-      }
-      state.finnhub.connected = false;
-    }
-
-    function updateSourcePill(status) {
-      const dot = document.getElementById('sourceStatusDot');
-      const label = document.getElementById('sourceStatusLabel');
-      const lat = document.getElementById('sourceLatencyBadge');
-      const simBar = document.getElementById('simBar');
-
-      if (state.dataMode === 'SIM') {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse';
-        label.textContent = '模擬行情';
-        lat.classList.add('hidden');
-        simBar.classList.remove('hidden');
-      } else {
-        simBar.classList.add('hidden');
-        const name = state.dataMode === 'FUTU' ? '富途 OpenD' : 'Finnhub WS';
-        if (status === 'CONNECTED') {
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse';
-          label.textContent = `${name} 已連線`;
-        } else if (status === 'CONNECTING') {
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-          label.textContent = `${name} 連線中`;
+        // BOLL(20, 2)
+        if (c.ma20 != null) {
+          let sq = 0;
+          for (let j = i - 19; j <= i; j++) sq += Math.pow(candles[j].close - c.ma20, 2);
+          const sd = Math.sqrt(sq / 20);
+          c.bollMid = c.ma20;
+          c.bollUp = c.ma20 + 2 * sd;
+          c.bollDn = c.ma20 - 2 * sd;
         } else {
-          dot.className = 'w-2.5 h-2.5 rounded-full bg-[#ff3b5c]';
-          label.textContent = `${name} 離線`;
+          c.bollMid = c.bollUp = c.bollDn = null;
         }
-        if (state.dataMode === 'FUTU' && state.futu.latencyMs != null) {
-          lat.textContent = `${state.futu.latencyMs} ms`;
-          lat.classList.remove('hidden');
-        } else {
-          lat.classList.add('hidden');
+
+        // VWAP
+        const typ = (c.high + c.low + c.close) / 3;
+        const vol = Math.max(1, c.volume || 1);
+        pv += typ * vol; tv += vol;
+        c.vwap = pv / tv;
+
+        // 神奇九轉 TD Sequential (比較 i 與 i-4 收盤)
+        if (i >= 4) {
+          if (c.close > candles[i - 4].close) {
+            tdUp = (tdUp % 9) + 1;
+            tdDn = 0;
+          } else if (c.close < candles[i - 4].close) {
+            tdDn = (tdDn % 9) + 1;
+            tdUp = 0;
+          } else {
+            tdUp = 0; tdDn = 0;
+          }
         }
+        c.tdUp = tdUp;
+        c.tdDn = tdDn;
+
+        // MACD(12, 26, 9)
+        ema12 = i === 0 ? c.close : c.close * k12 + ema12 * (1 - k12);
+        ema26 = i === 0 ? c.close : c.close * k26 + ema26 * (1 - k26);
+        const dif = ema12 - ema26;
+        dea = i === 0 ? dif : dif * k9 + dea * (1 - k9);
+        c.dif = dif;
+        c.dea = dea;
+        c.macd = (dif - dea) * 2;
       }
     }
 
-    // --------------------------------------------------------------------------
-    // 8. 模擬器與劇本測試
-    // --------------------------------------------------------------------------
-    function stepSimulation() {
-      if (state.dataMode !== 'SIM') return;
-      state.sim.secondsLeft -= 2;
-      let isNewMin = false;
-      if (state.sim.secondsLeft <= 0) {
-        state.sim.secondsLeft = 60;
-        isNewMin = true;
+    function computeHsiStopLine() {
+      const h = app.hsi;
+      const isLong = h.direction === 'LONG';
+      const bufLine = isLong ? (h.keyLevel - h.bufPts) : (h.keyLevel + h.bufPts);
+      if (h.retestExtreme != null) {
+        return isLong ? Math.max(bufLine, h.retestExtreme) : Math.min(bufLine, h.retestExtreme);
       }
-
-      Object.values(state.stocks).forEach(stock => {
-        const candles = stock.candles;
-        let cur = candles[candles.length - 1];
-        if (isNewMin) {
-          evaluateRetest(stock, true);
-          const o = cur.close;
-          cur = { time: cur.time + 60, open: o, high: o, low: o, close: o, volume: 12000, vwap: o, marker: null };
-          candles.push(cur);
-          if (candles.length > 160) candles.shift();
-        }
-        stock.simTicks++;
-        if (stock.simTicks > 12) {
-          stock.simTicks = 0;
-          stock.simBias = stock.retestState === STATE.WAITING ? (cur.close < stock.keyLevel ? 0.35 : -0.15)
-            : stock.retestState === STATE.BREAKOUT ? -0.32
-            : (Math.random() < 0.52 ? 0.45 : -0.45);
-        }
-        const delta = cur.close * stock.vol * 0.32 * ((Math.random() - 0.5) * 2 + stock.simBias);
-        const nextP = Math.max(1, Number((cur.close + delta).toFixed(2)));
-        cur.close = nextP;
-        if (nextP > cur.high) cur.high = nextP;
-        if (nextP < cur.low) cur.low = nextP;
-        cur.volume += Math.floor(4000 + Math.random() * 14000);
-        stock.lastPrice = nextP;
-        recomputeVWAP(stock);
-        evaluateRetest(stock, false);
-      });
-      renderAll();
+      return bufLine;
     }
 
-    function runScenario(type) {
-      const stock = state.stocks[state.selected];
-      if (!stock || !stock.candles.length) return;
-      const c = stock.candles[stock.candles.length - 1];
-      const key = stock.keyLevel;
-      const tol = key * (state.risk.tolerancePct / 100);
-      const stopLine = getStopLine(key);
+    function evaluateHsi(isCandleClose) {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      if (!d || !d.candles.length) return;
+      const c = d.candles[d.candles.length - 1];
+      const price = c.close;
+      const isLong = h.direction === 'LONG';
+      const key = h.keyLevel;
+      const stopLine = computeHsiStopLine();
+      const refBase = (h.holding && h.entryPrice) ? h.entryPrice : key;
+      const hardLine = isLong ? (refBase - h.hardPts) : (refBase + h.hardPts);
+      const needsWatch = h.holding || h.state === ST.BUY_CONFIRMED || h.state === ST.RETESTING || h.state === ST.PRE_WARN;
 
-      if (type === 'BOUNCE') {
-        c.low = Number((key - tol * 0.3).toFixed(2));
-        c.close = Number((key * (1 + state.risk.bouncePct / 100) + tol * 0.35).toFixed(2));
-        c.high = Math.max(c.high, Number((c.close + tol * 0.2).toFixed(2)));
-        stock.lastPrice = c.close;
-        stock.retestState = STATE.RETESTING;
-        triggerSignal(stock, 'BOUNCE', '【測試劇本】回踩關鍵位留長下影線反彈確認，繼續揸住 CALL');
-      } else {
-        c.high = Math.max(c.high, Number((key + tol * 0.2).toFixed(2)));
-        c.close = Number((stopLine - tol * 0.8).toFixed(2));
-        c.low = Math.min(c.low, Number((c.close - tol * 0.3).toFixed(2)));
-        stock.lastPrice = c.close;
-        stock.retestState = STATE.RETESTING;
-        triggerSignal(stock, 'FAIL', '【測試劇本】實體跌穿關鍵位與止蝕線，立即止蝕平倉 CALL');
+      // 1) 硬止蝕防急殺
+      const hitHard = isLong ? (price <= hardLine) : (price >= hardLine);
+      if (needsWatch && hitHard && h.state !== ST.STOP_TRIGGERED && h.state !== ST.COOLDOWN) {
+        triggerHsiStop(`觸發硬止蝕保護 (${h.hardPts} 點，破位 ${Math.round(hardLine)})`, hardLine);
+        return;
       }
-      recomputeVWAP(stock);
-      renderAll();
-    }
 
-    // --------------------------------------------------------------------------
-    // 9. UI 渲染
-    // --------------------------------------------------------------------------
-    function renderWatchlist() {
-      const box = document.getElementById('watchlistContainer');
-      box.innerHTML = '';
-      const list = Object.values(state.stocks).sort((a, b) => (a.heldCall === b.heldCall ? 0 : a.heldCall ? -1 : 1));
-      document.getElementById('heldCountBadge').textContent = `持倉 ${list.filter(s => s.heldCall).length}`;
-
-      list.forEach(stock => {
-        const pct = stock.prevClose ? ((stock.lastPrice - stock.prevClose) / stock.prevClose) * 100 : 0;
-        const isUp = pct >= 0;
-        const isSel = stock.symbol === state.selected;
-        const ui = STATE_UI[stock.retestState];
-
-        const card = document.createElement('div');
-        card.className = `rounded-xl p-2.5 border transition-all cursor-pointer ${
-          stock.heldCall
-            ? (isSel ? 'bg-blue-950/45 border-[#3b82f6] shadow-lg shadow-blue-950/50' : 'bg-blue-950/20 border-[#3b82f6]/75')
-            : (isSel ? 'bg-[#192131] border-cyan-500/60' : 'bg-[#0b0e14]/80 border-[#1f2937] hover:bg-[#151d2b]')
-        }`;
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="font-black text-sm text-white">${stock.symbol}</span>
-              <span class="text-[11px] text-slate-400 truncate">${stock.name}</span>
-            </div>
-            <div class="text-right font-mono tabular-nums">
-              <span class="text-sm font-bold text-white">$${fmtP(stock.lastPrice)}</span>
-              <span class="text-[11px] font-semibold ml-1 ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}">
-                ${isUp ? '+' : ''}${pct.toFixed(2)}%
-              </span>
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-1.5 mt-2">
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ui.cls}">
-              <span class="w-1.5 h-1.5 rounded-full ${ui.dot}"></span>${ui.badge}
-            </span>
-            <span class="text-[10px] font-mono tabular-nums text-cyan-400">${stock.klMode} $${fmtP(stock.keyLevel)}</span>
-          </div>
-          <div class="mt-2 pt-1.5 border-t border-white/5 flex items-center justify-between">
-            <span class="text-[10px] ${stock.heldCall ? 'text-blue-300 font-bold' : 'text-slate-500'}">
-              ${stock.heldCall ? '⚡ 揸緊 CALL 優先監控' : '未標記持倉'}
-            </span>
-            <button type="button" data-call-toggle="${stock.symbol}"
-              class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
-                stock.heldCall ? 'bg-[#3b82f6] text-white' : 'bg-[#192131] text-slate-300 hover:bg-blue-600/30 border border-[#2a3750]'
-              }">
-              ${stock.heldCall ? '揸緊 CALL ✓' : '+ 揸緊 CALL'}
-            </button>
-          </div>
-        `;
-        card.addEventListener('click', e => {
-          if (e.target.closest('[data-call-toggle]')) {
-            e.stopPropagation();
-            stock.heldCall = !stock.heldCall;
-            savePersistedSettings();
-            renderAll();
+      // 2) 常規止蝕線破位
+      const hitStop = isLong ? (price < stopLine) : (price > stopLine);
+      if (needsWatch && h.state !== ST.STOP_TRIGGERED && h.state !== ST.COOLDOWN) {
+        if (hitStop) {
+          if (h.confirmMode === 'INSTANT' || isCandleClose) {
+            triggerHsiStop(`恆指 1H ${isLong ? '跌穿' : '升穿'}止蝕線 ${Math.round(stopLine)}`, stopLine);
+            return;
+          } else {
+            if (h.state !== ST.PRE_WARN) {
+              h.prevState = h.state;
+              h.state = ST.PRE_WARN;
+            }
+            if (!h.preWarnNotified) {
+              h.preWarnNotified = true;
+              SoundFX.playPreWarn();
+              app.activePreWarnSym = 'HSI_PAGE';
+              document.getElementById('preWarnSymbol').textContent = h.activeSym;
+              document.getElementById('preWarnHeadline').textContent = `恆指 1H 盤中插針破位！等待收小時線確認`;
+              document.getElementById('preWarnDetail').textContent = `現價 ${Math.round(price)} · 止蝕線 ${Math.round(stopLine)}`;
+              document.getElementById('preWarnBanner').classList.remove('hidden');
+            }
             return;
           }
-          selectStock(stock.symbol);
-        });
-        box.appendChild(card);
-      });
+        } else {
+          h.preWarnNotified = false;
+          if (h.state === ST.PRE_WARN) {
+            h.state = h.prevState || (h.holding ? ST.BUY_CONFIRMED : ST.RETESTING);
+            if (app.activePreWarnSym === 'HSI_PAGE') hidePreWarnBanner();
+          }
+        }
+      }
+
+      if (h.state === ST.STOP_TRIGGERED || h.state === ST.COOLDOWN) return;
+
+      // 3) 雙向 Retest 狀態機
+      const brokeOut = isLong ? (price > key + h.tolPts * 0.5) : (price < key - h.tolPts * 0.5);
+      const inRetestZone = isLong ? (c.low <= key + h.tolPts && price >= stopLine) : (c.high >= key - h.tolPts && price <= stopLine);
+      const bounced = isLong ? (price >= key + h.tolPts * 1.1) : (price <= key - h.tolPts * 1.1);
+
+      if (h.state === ST.WAIT && brokeOut) {
+        h.state = ST.NO_RETEST;
+        c.marker = { type: 'BO', label: isLong ? 'BO↑' : 'BO↓' };
+      } else if (h.state === ST.NO_RETEST && inRetestZone) {
+        h.state = ST.RETESTING;
+        h.retestExtreme = isLong ? Math.round(c.low) : Math.round(c.high);
+        saveHsiState();
+      } else if (h.state === ST.RETESTING) {
+        if (isLong && c.low >= stopLine && (h.retestExtreme == null || c.low < h.retestExtreme)) h.retestExtreme = Math.round(c.low);
+        if (!isLong && c.high <= stopLine && (h.retestExtreme == null || c.high > h.retestExtreme)) h.retestExtreme = Math.round(c.high);
+        if (bounced && (h.confirmMode === 'INSTANT' || isCandleClose)) {
+          triggerHsiBuy();
+        }
+      }
     }
 
-    function renderMainHeader() {
-      const stock = state.stocks[state.selected];
-      if (!stock) return;
-      const pct = stock.prevClose ? ((stock.lastPrice - stock.prevClose) / stock.prevClose) * 100 : 0;
-      const isUp = pct >= 0;
-      const ui = STATE_UI[stock.retestState];
+    function triggerHsiBuy() {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      const c = d.candles[d.candles.length - 1];
+      h.state = ST.BUY_CONFIRMED;
+      const dirTxt = h.direction === 'LONG' ? '好倉 (做多/CALL)' : '淡倉 (做空/PUT)';
+      if (c) c.marker = { type: 'BUY', label: h.direction === 'LONG' ? '▲ 1H回測做多' : '▼ 1H回測做空' };
 
-      document.getElementById('mainSymbol').textContent = stock.symbol;
-      document.getElementById('mainName').textContent = stock.name;
-      const b = document.getElementById('mainStateBadge');
-      b.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ui.cls}`;
-      b.textContent = ui.badge;
+      SoundFX.playBuy();
+      speakAlert(`恆指小時圖回測確認，可入場${h.direction === 'LONG' ? '好倉' : '淡倉'}`);
 
-      const pEl = document.getElementById('mainPrice');
-      pEl.textContent = `$${fmtP(stock.lastPrice)}`;
-      pEl.className = `text-lg font-bold ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}`;
+      app.activeBuySym = 'HSI_PAGE';
+      document.getElementById('buySymbol').textContent = `${h.activeSym} 1H`;
+      document.getElementById('buyDetail').textContent =
+        `${dirTxt} · 現價 ${Math.round(d.lastPrice)} · 止蝕參考 ${Math.round(computeHsiStopLine())}`;
+      document.getElementById('buyBanner').classList.remove('hidden');
+      addLog(h.activeSym, 'BUY', `🟢 1H 回測確認・${dirTxt}`, `關鍵位 ${h.keyLevel} 企穩反彈，止蝕 ${Math.round(computeHsiStopLine())}`, d.lastPrice);
+    }
 
-      const cEl = document.getElementById('mainChange');
-      cEl.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
-      cEl.className = `text-xs font-semibold ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}`;
+    function triggerHsiStop(reason, stopLine) {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      const c = d.candles[d.candles.length - 1];
+      h.state = ST.STOP_TRIGGERED;
+      h.stopReason = reason;
+      if (c) c.marker = { type: 'STOP', label: '✖ 1H破位止蝕' };
+      hidePreWarnBanner();
+      if (app.activeBuySym === 'HSI_PAGE') document.getElementById('buyBanner').classList.add('hidden');
 
-      const sec = state.dataMode === 'SIM' ? state.sim.secondsLeft : (60 - new Date().getSeconds());
-      document.getElementById('candleTimer').textContent = `00:${String(sec).padStart(2, '0')}`;
+      app.activeCriticalSym = 'HSI_PAGE';
+      app.criticalMuted = false;
+      document.getElementById('redScreenOverlay').classList.remove('hidden');
+      document.getElementById('criticalBanner').classList.remove('hidden');
+      document.getElementById('critSymbol').textContent = `${h.activeSym} 1H`;
+      document.getElementById('critDetail').textContent = `觸發原因：${reason} · 現價 ${Math.round(d.lastPrice)} · 止蝕線 ${Math.round(stopLine)}`;
 
-      const callBtn = document.getElementById('btnMainCallToggle');
-      const callTxt = document.getElementById('mainCallText');
-      if (stock.heldCall) {
-        callBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all shadow-lg shadow-blue-900/40 bg-[#3b82f6] hover:bg-blue-500 border-blue-400 text-white';
-        callTxt.textContent = '揸緊 CALL ✓';
+      const pnlEl = document.getElementById('critPnlBadge');
+      if (h.holding && h.entryPrice) {
+        const diffPts = h.direction === 'LONG' ? (d.lastPrice - h.entryPrice) : (h.entryPrice - d.lastPrice);
+        const hkd = Math.round(diffPts * h.contractMult);
+        pnlEl.textContent = `${diffPts >= 0 ? '+' : ''}${Math.round(diffPts)}點 (HK$${hkd >= 0 ? '+' : ''}${hkd.toLocaleString()})`;
       } else {
-        callBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all bg-[#0b0e14] hover:bg-[#192131] border-[#2b3852] text-slate-200';
-        callTxt.textContent = '標記持有 CALL';
+        pnlEl.textContent = '恆指 1H 破位警報';
       }
+      pnlEl.classList.remove('hidden');
 
-      document.querySelectorAll('.kl-mode-btn').forEach(btn => {
-        btn.className = btn.dataset.klmode === stock.klMode
-          ? 'kl-mode-btn px-2 py-1 rounded-lg font-bold transition bg-cyan-600 text-white'
-          : 'kl-mode-btn px-2 py-1 rounded-lg font-semibold transition text-slate-400 hover:text-white';
-      });
-
-      const inp = document.getElementById('inlineKeyInput');
-      if (document.activeElement !== inp) inp.value = fmtP(stock.keyLevel);
+      startSirenLoop();
+      speakAlert('警告！恆指小時圖破位止蝕！');
+      addLog(h.activeSym, 'STOP', '🔴 恆指 1H 破位止蝕', `${reason} · 現價 ${Math.round(d.lastPrice)}`, d.lastPrice);
     }
 
-    function renderDirective() {
-      const stock = state.stocks[state.selected];
-      if (!stock) return;
-      const card = document.getElementById('directiveCard');
-      const head = document.getElementById('directiveHeadline');
-      const sub = document.getElementById('directiveSub');
-      document.getElementById('directiveTag').textContent = `${stock.symbol}${stock.heldCall ? ' · 揸緊 CALL' : ''}`;
-      document.getElementById('directiveKey').textContent = `$${fmtP(stock.keyLevel)}`;
-      document.getElementById('directiveStop').textContent = `$${fmtP(getStopLine(stock.keyLevel))}`;
-
-      if (stock.retestState === STATE.BOUNCE) {
-        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-emerald-950/50 border-[#00d084] text-emerald-100';
-        head.textContent = '▲ 回測反彈確認 — 繼續揸住 CALL';
-        head.className = 'text-base font-black leading-snug text-[#00d084]';
-        sub.textContent = '支撐位承接有效，繼續持有 CALL 並以止蝕線防守。';
-      } else if (stock.retestState === STATE.FAILED) {
-        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-rose-950/60 border-[#ff3b5c] animate-pulse-bear text-rose-100';
-        head.textContent = '▼ 回測失敗破位 — 立即止蝕走 CALL';
-        head.className = 'text-base font-black leading-snug text-[#ff3b5c]';
-        sub.textContent = '已跌穿關鍵位與止蝕失效線，切勿扛單，立即止蝕平倉！';
-      } else if (stock.retestState === STATE.RETESTING) {
-        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-amber-950/45 border-amber-400 animate-pulse-warn text-amber-100';
-        head.textContent = '⏳ 正在回測關鍵位 — 盯緊承接';
-        head.className = 'text-base font-black leading-snug text-amber-300';
-        sub.textContent = '價格已回踩容差區，準備依反彈或跌穿訊號決定去留。';
-      } else {
-        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-[#121722] border-slate-700 text-slate-200';
-        head.textContent = stock.retestState === STATE.BREAKOUT ? '🚀 已突破關鍵位 — 等待回測' : '監測中 · 等待突破關鍵位';
-        head.className = 'text-base font-black leading-snug text-slate-200';
-        sub.textContent = stock.retestState === STATE.BREAKOUT ? '股價已站上關鍵位，留意回踩支撐表現。' : '價格尚未有效突破設定關鍵位，保持耐心。';
-      }
+    function confirmHsiHold() {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      h.holding = true;
+      h.entryPrice = Math.round(d.lastPrice);
+      if (app.activeBuySym === 'HSI_PAGE') document.getElementById('buyBanner').classList.add('hidden');
+      saveHsiState();
+      switchPage('HSI');
+      renderHsiAll();
     }
 
-    function renderLogs() {
-      const box = document.getElementById('signalLogContainer');
-      const items = state.logs.filter(l => {
-        if (state.logFilter === 'ALL') return true;
-        if (state.logFilter === 'HELD') return l.heldCall;
-        return l.type === state.logFilter;
-      });
-      if (!items.length) {
-        box.innerHTML = `<div class="h-28 flex items-center justify-center text-slate-500 text-[11px]">📡 暫無符合條件的提醒紀錄</div>`;
-        return;
-      }
-      box.innerHTML = '';
-      items.forEach(item => {
-        const isB = item.type === 'BOUNCE';
-        const row = document.createElement('div');
-        row.className = `p-2.5 rounded-xl border cursor-pointer transition hover:brightness-110 ${
-          isB ? 'bg-emerald-950/25 border-[#00d084]/35' : 'bg-rose-950/30 border-[#ff3b5c]/45'
-        }`;
-        row.innerHTML = `
-          <div class="flex items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5">
-              <span class="font-black text-xs text-white">${item.symbol}</span>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isB ? 'bg-[#00d084]/20 text-[#00d084]' : 'bg-[#ff3b5c]/25 text-rose-200'}">
-                ${isB ? '▲ 反彈' : '▼ 失敗'}
-              </span>
-              ${item.heldCall ? '<span class="text-[9px] px-1 rounded bg-blue-500/30 text-blue-200">CALL</span>' : ''}
-            </div>
-            <span class="text-[10px] font-mono text-slate-400">${fmtHMS(item.time)}</span>
-          </div>
-          <p class="text-[11px] text-slate-300 mt-1 leading-snug">${item.reason}</p>
-          <div class="flex justify-between mt-1.5 pt-1 border-t border-white/5 text-[10px] font-mono tabular-nums text-slate-400">
-            <span>價 <strong class="text-white">$${fmtP(item.price)}</strong></span>
-            <span>位 <strong class="text-cyan-400">$${fmtP(item.keyLevel)}</strong></span>
-          </div>
-        `;
-        row.addEventListener('click', () => selectStock(item.symbol));
-        box.appendChild(row);
-      });
+    function confirmHsiStopExit() {
+      clearCriticalUI();
+      hidePreWarnBanner();
+      app.hsi.holding = false;
+      app.hsi.entryPrice = null;
+      app.hsi.state = ST.COOLDOWN;
+      app.hsi.preWarnNotified = false;
+      saveHsiState();
+      renderHsiAll();
     }
 
-    function selectStock(sym) {
-      if (!state.stocks[sym]) return;
-      state.selected = sym;
-      state.chart.scrollOffset = 0;
-      renderAll();
+    function applyHsiPriceTick(sym, price, isClose) {
+      const d = app.hsi.data[sym];
+      if (!d || !d.candles.length) return;
+      d.lastPrice = price;
+      if (price > d.high) d.high = price;
+      if (price < d.low) d.low = price;
+      const c = d.candles[d.candles.length - 1];
+      c.close = price;
+      if (price > c.high) c.high = price;
+      if (price < c.low) c.low = price;
+      c.volume += 45;
+      computeHsiIndicators(d.candles);
+      if (sym === app.hsi.activeSym) evaluateHsi(isClose);
+      if (app.activePage === 'HSI') renderHsiAll();
+    }
+
+    function ingestHsiExternalSnapshot(rawSym, snap) {
+      const sym = rawSym.includes('800000') ? 'HSI' : 'HSImain';
+      const d = app.hsi.data[sym];
+      if (!d || !snap) return;
+      if (Array.isArray(snap.candles) && snap.candles.length) {
+        d.candles = snap.candles.map(c => Object.assign({}, c, { marker: null }));
+        computeHsiIndicators(d.candles);
+      }
+      if (snap.last_price) d.lastPrice = Number(snap.last_price);
+      if (snap.prev_close) d.prevClose = Number(snap.prev_close);
+    }
+
+    function ingestHsiExternalKline(rawSym, candle) {
+      const sym = rawSym.includes('800000') ? 'HSI' : 'HSImain';
+      const d = app.hsi.data[sym];
+      if (!d) return;
+      const last = d.candles[d.candles.length - 1];
+      if (last && candle.time === last.time) {
+        Object.assign(last, candle);
+        d.lastPrice = candle.close;
+        computeHsiIndicators(d.candles);
+        if (sym === app.hsi.activeSym) evaluateHsi(false);
+      } else if (!last || candle.time > last.time) {
+        if (last && sym === app.hsi.activeSym) evaluateHsi(true);
+        d.candles.push(Object.assign({}, candle, { marker: null }));
+        if (d.candles.length > 200) d.candles.shift();
+        d.lastPrice = candle.close;
+        computeHsiIndicators(d.candles);
+      }
+      if (app.activePage === 'HSI') renderHsiAll();
+    }
+
+    function restartHsiSim() {
+      if (app.hsi.simTimer) clearInterval(app.hsi.simTimer);
+      app.hsi.simTimer = setInterval(() => {
+        if (app.activePage !== 'HSI' || app.dataMode === 'FUTU') return;
+        const d = app.hsi.data[app.hsi.activeSym];
+        const delta = Math.round((Math.random() - 0.49) * 14);
+        applyHsiPriceTick(app.hsi.activeSym, Math.max(10000, d.lastPrice + delta), false);
+      }, Math.max(180, Math.floor(1800 / app.hsi.simSpeed)));
     }
 
     // --------------------------------------------------------------------------
-    // 10. 高 DPI HTML5 Canvas 1分鐘 K 線繪圖引擎
+    // 14. 恆指 1H 畫面與雙層 Canvas 渲染
     // --------------------------------------------------------------------------
-    const canvas = document.getElementById('klineCanvas');
-    const ctx = canvas.getContext('2d');
-    const wrapper = document.getElementById('canvasWrapper');
+    const hsiCanvas = document.getElementById('hsiCanvas');
+    const hsiCtx = hsiCanvas.getContext('2d');
+    const hsiWrap = document.getElementById('hsiCanvasWrapper');
+    const macdCanvas = document.getElementById('hsiMacdCanvas');
+    const macdCtx = macdCanvas.getContext('2d');
+    const macdWrap = document.getElementById('hsiMacdWrapper');
 
-    function resizeCanvas() {
-      const r = wrapper.getBoundingClientRect();
+    function resizeHsiCanvases() {
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.floor(r.width * dpr));
-      canvas.height = Math.max(1, Math.floor(r.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawChart();
+      [ [hsiWrap, hsiCanvas, hsiCtx], [macdWrap, macdCanvas, macdCtx] ].forEach(([w, cv, cx]) => {
+        const r = w.getBoundingClientRect();
+        cv.width = Math.max(1, Math.floor(r.width * dpr));
+        cv.height = Math.max(1, Math.floor(r.height * dpr));
+        cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      drawHsiCharts();
     }
 
-    function drawChart() {
-      const stock = state.stocks[state.selected];
-      if (!stock || !stock.candles.length) return;
-      const W = wrapper.clientWidth, H = wrapper.clientHeight;
+    function renderHsiAll() {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      const chg = d.lastPrice - d.prevClose;
+      const chgPct = d.prevClose ? (chg / d.prevClose) * 100 : 0;
+      const col = chg >= 0 ? 'var(--bull)' : 'var(--bear)';
+
+      document.getElementById('hsiPrice').textContent = Math.round(d.lastPrice).toLocaleString();
+      document.getElementById('hsiPrice').style.color = col;
+      document.getElementById('hsiChg').textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(1)} (${chg >= 0 ? '+' : ''}${chgPct.toFixed(2)}%)`;
+      document.getElementById('hsiChg').style.color = col;
+      document.getElementById('hsiOpen').textContent = Math.round(d.open).toLocaleString();
+      document.getElementById('hsiHigh').textContent = Math.round(d.high).toLocaleString();
+      document.getElementById('hsiLow').textContent = Math.round(d.low).toLocaleString();
+      document.getElementById('hsiPrev').textContent = Math.round(d.prevClose).toLocaleString();
+      document.getElementById('hsiPrem').textContent = d.premium >= 0 ? `+${d.premium}` : String(d.premium);
+      document.getElementById('hsiVol').textContent = d.vol ? d.vol.toLocaleString() : '--';
+      document.getElementById('hsiMult').textContent = String(h.contractMult);
+
+      // 右側控件同步
+      document.querySelectorAll('.hsi-sym-btn').forEach(b => b.className = b.dataset.hsisym === h.activeSym ? 'seg-btn hsi-sym-btn active' : 'seg-btn hsi-sym-btn');
+      document.getElementById('btnHsiLong').className = h.direction === 'LONG' ? 'seg-btn active' : 'seg-btn';
+      document.getElementById('btnHsiShort').className = h.direction === 'SHORT' ? 'seg-btn active-red' : 'seg-btn';
+      const holdBtn = document.getElementById('btnHsiHoldToggle');
+      holdBtn.textContent = h.holding ? '🔵 持倉監控中 ✓' : '+ 持倉監控中';
+      holdBtn.style.background = h.holding ? 'var(--blue)' : '#1e293b';
+
+      document.getElementById('selHsiContract').value = String(h.contractMult);
+      document.getElementById('selHsiConfirm').value = h.confirmMode;
+      if (document.activeElement !== document.getElementById('inpHsiKey')) document.getElementById('inpHsiKey').value = h.keyLevel;
+      if (document.activeElement !== document.getElementById('inpHsiEntry')) document.getElementById('inpHsiEntry').value = h.entryPrice ?? '';
+      document.getElementById('inpHsiTol').value = h.tolPts;
+      document.getElementById('inpHsiBuf').value = h.bufPts;
+      document.getElementById('inpHsiHard').value = h.hardPts;
+
+      const stopLine = computeHsiStopLine();
+      document.getElementById('hsiStopDisplay').textContent = `${Math.round(stopLine).toLocaleString()} 點`;
+
+      // 決策橫條
+      const strip = document.getElementById('hsiDecisionStrip');
+      const head = document.getElementById('hsiDecHeadline');
+      const sub = document.getElementById('hsiDecSub');
+      const act = document.getElementById('hsiDecActions');
+      act.innerHTML = '';
+      const dirLabel = h.direction === 'LONG' ? '好倉' : '淡倉';
+
+      if (h.state === ST.STOP_TRIGGERED) {
+        strip.className = 'decision-strip state-stop';
+        head.textContent = `🔴 ${h.activeSym} 1H 破位止蝕：${h.stopReason}`;
+        sub.textContent = `現價 ${Math.round(d.lastPrice)} · 止蝕線 ${Math.round(stopLine)}，立即平倉離場！`;
+        const b = document.createElement('button'); b.className = 'btn-primary btn-white-red'; b.textContent = '🛑 標記已止蝕'; b.onclick = confirmHsiStopExit; act.appendChild(b);
+      } else if (h.holding) {
+        strip.className = 'decision-strip state-hold';
+        const diffPts = h.entryPrice ? (h.direction === 'LONG' ? d.lastPrice - h.entryPrice : h.entryPrice - d.lastPrice) : 0;
+        const hkd = Math.round(diffPts * h.contractMult);
+        head.textContent = `🔵 恆指 1H ${dirLabel}持倉防守中：現價 ${Math.round(d.lastPrice)}｜止蝕線 ${Math.round(stopLine)}`;
+        sub.textContent = `入場 ${h.entryPrice || '--'} · 浮盈損 ${diffPts >= 0 ? '+' : ''}${Math.round(diffPts)} 點 (HK$${hkd >= 0 ? '+' : ''}${hkd.toLocaleString()})`;
+        const b = document.createElement('button'); b.className = 'btn-primary btn-red'; b.textContent = '🛑 平倉解除'; b.onclick = confirmHsiStopExit; act.appendChild(b);
+      } else if (h.state === ST.BUY_CONFIRMED) {
+        strip.className = 'decision-strip state-buy';
+        head.textContent = `🟢 恆指 1H 回測確認：可入場${dirLabel}！（止蝕 ${Math.round(stopLine)}）`;
+        sub.textContent = `回測關鍵位 ${h.keyLevel} 確認反彈，入場後請開啟持倉監控。`;
+        const b = document.createElement('button'); b.className = 'btn-primary btn-green'; b.textContent = '✅ 已入場（開啟止蝕監控）'; b.onclick = confirmHsiHold; act.appendChild(b);
+      } else {
+        strip.className = 'decision-strip';
+        head.textContent = `⏳ ${h.activeSym} 1H (${dirLabel}) 監察關鍵位 ${h.keyLevel}`;
+        sub.textContent = `容差 ${h.tolPts} 點 · 止蝕緩衝 ${h.bufPts} 點 · 嚴守不回測不入場紀律。`;
+      }
+
+      // 神奇九轉 + MACD 狀態摘要
+      const last = d.candles[d.candles.length - 1];
+      const prev = d.candles[d.candles.length - 2] || last;
+      const tdTxt = last.tdUp >= 7 ? `🔴 上漲高 ${last.tdUp} 轉（留意短線超買回調）`
+        : last.tdDn >= 7 ? `🟢 下跌低 ${last.tdDn} 轉（留意潛在見底反彈）`
+        : last.tdUp > 0 ? `上漲結構第 ${last.tdUp} 轉` : last.tdDn > 0 ? `下跌結構第 ${last.tdDn} 轉` : '中性盤整';
+      const macdCross = (prev.dif <= prev.dea && last.dif > last.dea) ? '🟢 MACD 剛形成金叉'
+        : (prev.dif >= prev.dea && last.dif < last.dea) ? '🔴 MACD 剛形成死叉'
+        : (last.dif > last.dea ? '🟢 多頭排列 (DIF > DEA)' : '🔴 空頭排列 (DIF < DEA)');
+      document.getElementById('hsiSummaryBox').innerHTML = `
+        <div><strong>神奇九轉：</strong><span style="color:#e9d5ff;">${tdTxt}</span></div>
+        <div><strong>MACD 動能：</strong><span>${macdCross}（柱值 ${last.macd.toFixed(1)}）</span></div>
+        <div><strong>VWAP 位置：</strong><span style="color:${last.close >= last.vwap ? 'var(--bull)' : 'var(--bear)'};">${last.close >= last.vwap ? '企穩 VWAP 上方（偏強）' : '受壓於 VWAP 下方（偏弱）'}</span></div>
+      `;
+
+      drawHsiCharts();
+    }
+
+    function drawHsiCharts() {
+      const h = app.hsi;
+      const d = h.data[h.activeSym];
+      if (!d || !d.candles.length) return;
+      const W = hsiWrap.clientWidth, H = hsiWrap.clientHeight;
+      const MW = macdWrap.clientWidth, MH = macdWrap.clientHeight;
       if (W <= 0 || H <= 0) return;
 
-      ctx.fillStyle = '#0b0e14';
-      ctx.fillRect(0, 0, W, H);
+      hsiCtx.fillStyle = '#090c12'; hsiCtx.fillRect(0, 0, W, H);
+      macdCtx.fillStyle = '#090c12'; macdCtx.fillRect(0, 0, MW, MH);
 
-      const padT = 22, padB = 26, padL = 10, padR = 64;
-      const cW = W - padL - padR;
-      const totalH = H - padT - padB;
-      const priceH = totalH * 0.78;
-      const volH = totalH * 0.18;
-      const volTop = padT + priceH + totalH * 0.04;
-
-      const candles = stock.candles;
-      const visCount = Math.min(candles.length, Math.max(14, state.chart.visibleCount));
-      const maxOff = Math.max(0, candles.length - visCount);
-      state.chart.scrollOffset = Math.min(maxOff, Math.max(0, state.chart.scrollOffset));
-      const endIdx = candles.length - state.chart.scrollOffset;
-      const startIdx = Math.max(0, endIdx - visCount);
-      const vis = candles.slice(startIdx, endIdx);
+      const padL = 8, padR = 72, padT = 22, padB = 22;
+      const cW = W - padL - padR, priceH = H - padT - padB;
+      const candles = d.candles;
+      const visN = Math.min(candles.length, Math.max(18, h.chart.visible));
+      h.chart.offset = Math.min(Math.max(0, candles.length - visN), Math.max(0, h.chart.offset));
+      const endI = candles.length - h.chart.offset;
+      const startI = Math.max(0, endI - visN);
+      const vis = candles.slice(startI, endI);
       if (!vis.length) return;
 
-      const key = stock.keyLevel;
-      const tol = key * (state.risk.tolerancePct / 100);
-      const stopLine = getStopLine(key);
+      const stopLine = computeHsiStopLine();
+      let minP = Math.min(h.keyLevel - h.tolPts, stopLine);
+      let maxP = Math.max(h.keyLevel + h.tolPts, stopLine);
+      if (h.holding && h.entryPrice) { minP = Math.min(minP, h.entryPrice); maxP = Math.max(maxP, h.entryPrice); }
+      h.lines.forEach(lv => { minP = Math.min(minP, lv); maxP = Math.max(maxP, lv); });
 
-      let minP = Math.min(stopLine - tol, key - tol);
-      let maxP = key + tol * 1.4;
-      let maxV = 1;
-      vis.forEach(c => {
-        if (c.low < minP) minP = c.low;
+      let swingH = -Infinity, swingHI = 0, swingL = Infinity, swingLI = 0;
+      vis.forEach((c, i) => {
         if (c.high > maxP) maxP = c.high;
-        if (c.vwap < minP) minP = c.vwap;
-        if (c.vwap > maxP) maxP = c.vwap;
-        if (c.volume > maxV) maxV = c.volume;
+        if (c.low < minP) minP = c.low;
+        if (c.high > swingH) { swingH = c.high; swingHI = i; }
+        if (c.low < swingL) { swingL = c.low; swingLI = i; }
       });
-      const span = Math.max(0.05, maxP - minP);
-      minP -= span * 0.09;
-      maxP += span * 0.09;
-      const fullSpan = maxP - minP;
-      const p2y = p => padT + ((maxP - p) / fullSpan) * priceH;
+      const sp = Math.max(40, maxP - minP);
+      minP -= sp * 0.1; maxP += sp * 0.1;
+      const fullSp = maxP - minP;
+      const p2y = p => padT + ((maxP - p) / fullSp) * priceH;
+      const y2p = y => maxP - ((y - padT) / priceH) * fullSp;
+      h.chart.y2p = y2p;
       const stepX = cW / vis.length;
-      const barW = Math.max(3, Math.min(18, stepX * 0.66));
+      const barW = Math.max(3, Math.min(14, stepX * 0.64));
 
-      // 網格與價格刻度
-      ctx.strokeStyle = '#182235';
-      ctx.lineWidth = 1;
-      ctx.font = '10px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#64748b';
+      // 網格
+      hsiCtx.strokeStyle = '#182235'; hsiCtx.lineWidth = 1; hsiCtx.font = '10px ui-monospace, monospace'; hsiCtx.fillStyle = '#64748b';
       for (let i = 0; i <= 5; i++) {
         const y = padT + (priceH / 5) * i;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + cW, y); ctx.stroke();
-        ctx.fillText(fmtP(maxP - (fullSpan / 5) * i), padL + cW + 6, y + 3.5);
+        hsiCtx.beginPath(); hsiCtx.moveTo(padL, y); hsiCtx.lineTo(padL + cW, y); hsiCtx.stroke();
+        hsiCtx.fillText(Math.round(maxP - (fullSp / 5) * i).toLocaleString(), padL + cW + 6, y + 3.5);
       }
 
-      // 回測容差帶
-      const yZT = p2y(key + tol), yZB = p2y(key - tol);
-      ctx.fillStyle = 'rgba(6, 182, 212, 0.12)';
-      ctx.fillRect(padL, yZT, cW, Math.max(2, yZB - yZT));
-
-      // 關鍵位水平線
-      const yKey = p2y(key);
-      ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(padL, yKey); ctx.lineTo(padL + cW, yKey); ctx.stroke();
-      ctx.fillStyle = '#06b6d4';
-      ctx.fillRect(padL + cW + 2, yKey - 8.5, padR - 4, 17);
-      ctx.fillStyle = '#0b0e14';
-      ctx.font = 'bold 10px "JetBrains Mono", monospace';
-      ctx.fillText(fmtP(key), padL + cW + 5, yKey + 3.5);
-
-      // 止蝕失效線
+      // 危險區陰影 + 止蝕線
       const yStop = p2y(stopLine);
-      ctx.save();
-      ctx.strokeStyle = '#ff3b5c';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.moveTo(padL, yStop); ctx.lineTo(padL + cW, yStop); ctx.stroke();
-      ctx.restore();
-      ctx.fillStyle = '#ff3b5c';
-      ctx.fillRect(padL + cW + 2, yStop - 8, padR - 4, 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 9px "JetBrains Mono", monospace';
-      ctx.fillText(fmtP(stopLine), padL + cW + 5, yStop + 3);
+      hsiCtx.fillStyle = 'rgba(255, 59, 92, 0.08)';
+      if (h.direction === 'LONG') hsiCtx.fillRect(padL, Math.max(padT, yStop), cW, Math.max(0, padT + priceH - Math.max(padT, yStop)));
+      else hsiCtx.fillRect(padL, padT, cW, Math.max(0, Math.min(padT + priceH, yStop) - padT));
 
-      // VWAP 虛線
-      ctx.save();
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      vis.forEach((c, i) => {
-        const cx = padL + i * stepX + stepX / 2;
-        const vy = p2y(c.vwap);
-        if (i === 0) ctx.moveTo(cx, vy); else ctx.lineTo(cx, vy);
+      // 容差帶 + 關鍵位
+      const yZT = p2y(h.keyLevel + h.tolPts), yZB = p2y(h.keyLevel - h.tolPts);
+      hsiCtx.fillStyle = 'rgba(34, 211, 238, 0.10)';
+      hsiCtx.fillRect(padL, yZT, cW, Math.max(2, yZB - yZT));
+      const yKey = p2y(h.keyLevel);
+      hsiCtx.save(); hsiCtx.strokeStyle = '#22d3ee'; hsiCtx.lineWidth = 1.5; hsiCtx.setLineDash([6, 4]);
+      hsiCtx.beginPath(); hsiCtx.moveTo(padL, yKey); hsiCtx.lineTo(padL + cW, yKey); hsiCtx.stroke(); hsiCtx.restore();
+
+      // 止蝕線
+      hsiCtx.strokeStyle = '#ff3b5c'; hsiCtx.lineWidth = 2;
+      hsiCtx.beginPath(); hsiCtx.moveTo(padL, yStop); hsiCtx.lineTo(padL + cW, yStop); hsiCtx.stroke();
+      hsiCtx.fillStyle = '#ff3b5c'; hsiCtx.fillRect(padL + cW + 2, yStop - 8, padR - 4, 16);
+      hsiCtx.fillStyle = '#fff'; hsiCtx.font = 'bold 10px ui-monospace, monospace';
+      hsiCtx.fillText('🛑' + Math.round(stopLine), padL + cW + 4, yStop + 3.5);
+
+      // 入場價線
+      if (h.holding && h.entryPrice) {
+        const yEn = p2y(h.entryPrice);
+        hsiCtx.save(); hsiCtx.strokeStyle = '#3b82f6'; hsiCtx.lineWidth = 1.5; hsiCtx.setLineDash([5, 3]);
+        hsiCtx.beginPath(); hsiCtx.moveTo(padL, yEn); hsiCtx.lineTo(padL + cW, yEn); hsiCtx.stroke(); hsiCtx.restore();
+      }
+
+      // 用戶自訂水平線
+      h.lines.forEach(lv => {
+        const y = p2y(lv);
+        hsiCtx.save(); hsiCtx.strokeStyle = '#a855f7'; hsiCtx.lineWidth = 1.3; hsiCtx.setLineDash([4, 4]);
+        hsiCtx.beginPath(); hsiCtx.moveTo(padL, y); hsiCtx.lineTo(padL + cW, y); hsiCtx.stroke(); hsiCtx.restore();
+        hsiCtx.fillStyle = '#a855f7'; hsiCtx.font = '10px ui-monospace, monospace';
+        hsiCtx.fillText(Math.round(lv), padL + 6, y - 4);
       });
-      ctx.stroke();
-      ctx.restore();
 
-      // K 線與成交量
+      // 輔助折線繪製函式
+      const drawLine = (keyProp, color, dash, width) => {
+        hsiCtx.save(); hsiCtx.strokeStyle = color; hsiCtx.lineWidth = width || 1.2;
+        if (dash) hsiCtx.setLineDash(dash);
+        hsiCtx.beginPath(); let started = false;
+        vis.forEach((c, i) => {
+          if (c[keyProp] == null) return;
+          const x = padL + i * stepX + stepX / 2, y = p2y(c[keyProp]);
+          if (!started) { hsiCtx.moveTo(x, y); started = true; } else hsiCtx.lineTo(x, y);
+        });
+        hsiCtx.stroke(); hsiCtx.restore();
+      };
+
+      if (h.indicators.BOLL) {
+        drawLine('bollUp', 'rgba(250, 204, 21, 0.75)', null, 1.1);
+        drawLine('bollMid', 'rgba(255, 255, 255, 0.45)', [3, 3], 1);
+        drawLine('bollDn', 'rgba(56, 189, 248, 0.75)', null, 1.1);
+      }
+      if (h.indicators.MA) {
+        drawLine('ma5', '#facc15', null, 1.2);
+        drawLine('ma10', '#f472b6', null, 1.2);
+        drawLine('ma20', '#c084fc', null, 1.2);
+        drawLine('ma60', '#60a5fa', null, 1.3);
+        drawLine('ma120', '#22d3ee', null, 1.3);
+      }
+      if (h.indicators.EMA) {
+        drawLine('ema30', '#fb923c', [2, 2], 1.2);
+        drawLine('ema60', '#38bdf8', [2, 2], 1.2);
+        drawLine('ema120', '#a78bfa', [2, 2], 1.2);
+      }
+      if (h.indicators.VWAP) drawLine('vwap', '#fde047', [4, 3], 1.4);
+
+      // K 線 + 神奇九轉
       vis.forEach((c, i) => {
         const cx = padL + i * stepX + stepX / 2;
-        const isBull = c.close >= c.open;
-        const col = isBull ? '#00d084' : '#ff3b5c';
-
-        const vh = (c.volume / maxV) * volH;
-        ctx.fillStyle = isBull ? 'rgba(0, 208, 132, 0.35)' : 'rgba(255, 59, 92, 0.35)';
-        ctx.fillRect(cx - barW / 2, volTop + volH - vh, barW, vh);
-
+        const bull = c.close >= c.open;
+        const col = bull ? '#00d26a' : '#ff3b5c';
         const yH = p2y(c.high), yL = p2y(c.low), yO = p2y(c.open), yC = p2y(c.close);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.moveTo(cx, yH); ctx.lineTo(cx, yL); ctx.stroke();
-        ctx.fillStyle = col;
-        ctx.fillRect(cx - barW / 2, Math.min(yO, yC), barW, Math.max(1.5, Math.abs(yC - yO)));
+        hsiCtx.strokeStyle = col; hsiCtx.lineWidth = 1.2;
+        hsiCtx.beginPath(); hsiCtx.moveTo(cx, yH); hsiCtx.lineTo(cx, yL); hsiCtx.stroke();
+        hsiCtx.fillStyle = col;
+        hsiCtx.fillRect(cx - barW / 2, Math.min(yO, yC), barW, Math.max(1.5, Math.abs(yC - yO)));
 
-        if (c.marker) {
-          ctx.font = 'bold 10px "Inter", "Noto Sans TC", sans-serif';
-          ctx.textAlign = 'center';
-          if (c.marker.type === 'BO') { ctx.fillStyle = '#60a5fa'; ctx.fillText('BO', cx, yH - 7); }
-          else if (c.marker.type === 'BOUNCE') { ctx.fillStyle = '#00d084'; ctx.fillText('▲ 反彈', cx, yL + 14); }
-          else if (c.marker.type === 'FAIL') { ctx.fillStyle = '#ff3b5c'; ctx.fillText('▼ 失敗', cx, yH - 8); }
-          ctx.textAlign = 'left';
-        }
-
-        const tStep = Math.max(4, Math.floor(vis.length / 6));
-        if (i % tStep === 0) {
-          ctx.fillStyle = '#64748b';
-          ctx.font = '10px "JetBrains Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(fmtHM(c.time, 'Asia/Hong_Kong'), cx, H - 7);
-          ctx.textAlign = 'left';
+        if (h.indicators.TD9) {
+          if (c.tdUp > 0) {
+            const hi = c.tdUp >= 7;
+            hsiCtx.font = hi ? 'bold 11px sans-serif' : '10px sans-serif';
+            hsiCtx.fillStyle = hi ? '#f0abfc' : '#c084fc';
+            hsiCtx.textAlign = 'center';
+            hsiCtx.fillText(String(c.tdUp), cx, yH - 5);
+          } else if (c.tdDn > 0) {
+            const hi = c.tdDn >= 7;
+            hsiCtx.font = hi ? 'bold 11px sans-serif' : '10px sans-serif';
+            hsiCtx.fillStyle = hi ? '#5eead4' : '#2dd4bf';
+            hsiCtx.textAlign = 'center';
+            hsiCtx.fillText(String(c.tdDn), cx, yL + 12);
+          }
+          hsiCtx.textAlign = 'left';
         }
       });
 
-      // 最新價虛線
-      const latest = candles[candles.length - 1];
-      const yLive = p2y(latest.close);
-      if (yLive >= padT && yLive <= padT + priceH) {
-        const liveCol = latest.close >= latest.open ? '#00d084' : '#ff3b5c';
-        ctx.save();
-        ctx.strokeStyle = liveCol;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 3]);
-        ctx.beginPath(); ctx.moveTo(padL, yLive); ctx.lineTo(padL + cW, yLive); ctx.stroke();
-        ctx.restore();
-        ctx.fillStyle = liveCol;
-        ctx.fillRect(padL + cW + 2, yLive - 8.5, padR - 4, 17);
-        ctx.fillStyle = '#0b0e14';
-        ctx.font = 'bold 10px "JetBrains Mono", monospace';
-        ctx.fillText(fmtP(latest.close), padL + cW + 5, yLive + 3.5);
-      }
+      // 波段高低點標註 (Swing High / Low)
+      hsiCtx.font = 'bold 10px ui-monospace, monospace';
+      hsiCtx.fillStyle = '#e2e8f0';
+      hsiCtx.fillText('▼ ' + Math.round(swingH).toLocaleString(), padL + swingHI * stepX, p2y(swingH) - 12);
+      hsiCtx.fillText('▲ ' + Math.round(swingL).toLocaleString(), padL + swingLI * stepX, p2y(swingL) + 20);
 
-      // 十字準星與 HUD
-      let hud = latest;
-      if (state.chart.mouseX >= padL && state.chart.mouseX <= padL + cW && state.chart.mouseY >= padT && state.chart.mouseY <= H - padB) {
-        const idx = Math.min(vis.length - 1, Math.max(0, Math.floor((state.chart.mouseX - padL) / stepX)));
+      // 繪製底部同步 MACD(12,26,9) 副圖
+      let maxM = 10;
+      vis.forEach(c => { maxM = Math.max(maxM, Math.abs(c.dif), Math.abs(c.dea), Math.abs(c.macd)); });
+      const mPadT = 12, mPadB = 18, mH = MH - mPadT - mPadB;
+      const m2y = v => mPadT + mH / 2 - (v / maxM) * (mH / 2);
+      macdCtx.strokeStyle = '#1e293b'; macdCtx.beginPath(); macdCtx.moveTo(padL, m2y(0)); macdCtx.lineTo(padL + cW, m2y(0)); macdCtx.stroke();
+
+      vis.forEach((c, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const y0 = m2y(0), yv = m2y(c.macd);
+        macdCtx.fillStyle = c.macd >= 0 ? 'rgba(0,210,106,0.65)' : 'rgba(255,59,92,0.65)';
+        macdCtx.fillRect(cx - barW / 2, Math.min(y0, yv), barW, Math.max(1, Math.abs(yv - y0)));
+      });
+      const drawMacdLine = (prop, col) => {
+        macdCtx.strokeStyle = col; macdCtx.lineWidth = 1.3; macdCtx.beginPath();
+        vis.forEach((c, i) => {
+          const x = padL + i * stepX + stepX / 2, y = m2y(c[prop]);
+          if (i === 0) macdCtx.moveTo(x, y); else macdCtx.lineTo(x, y);
+        });
+        macdCtx.stroke();
+      };
+      drawMacdLine('dif', '#fb923c');
+      drawMacdLine('dea', '#38bdf8');
+
+      // 十字準星同步與 HUD 更新
+      let hud = vis[vis.length - 1];
+      if (h.chart.mx >= padL && h.chart.mx <= padL + cW) {
+        const idx = Math.min(vis.length - 1, Math.max(0, Math.floor((h.chart.mx - padL) / stepX)));
         hud = vis[idx];
-        const snapX = padL + idx * stepX + stepX / 2;
-        ctx.save();
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(snapX, padT); ctx.lineTo(snapX, H - padB);
-        ctx.moveTo(padL, state.chart.mouseY); ctx.lineTo(padL + cW, state.chart.mouseY);
-        ctx.stroke();
-        ctx.restore();
+        const sx = padL + idx * stepX + stepX / 2;
+        [ [hsiCtx, H - padB], [macdCtx, MH - mPadB] ].forEach(([cx, bot]) => {
+          cx.save(); cx.strokeStyle = 'rgba(148,163,184,0.4)'; cx.setLineDash([3, 3]);
+          cx.beginPath(); cx.moveTo(sx, 0); cx.lineTo(sx, bot); cx.stroke(); cx.restore();
+        });
       }
-      document.getElementById('hudTimeHKT').textContent = fmtHM(hud.time, 'Asia/Hong_Kong');
-      document.getElementById('hudTimeET').textContent = fmtHM(hud.time, 'America/New_York');
-      document.getElementById('hudO').textContent = fmtP(hud.open);
-      document.getElementById('hudH').textContent = fmtP(hud.high);
-      document.getElementById('hudL').textContent = fmtP(hud.low);
-      document.getElementById('hudC').textContent = fmtP(hud.close);
-      document.getElementById('hudV').textContent = fmtVol(hud.volume);
-      document.getElementById('hudVWAP').textContent = fmtP(hud.vwap);
+      const dt = new Date(hud.time * 1000);
+      document.getElementById('hsiHudTime').textContent = `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} ${fmtHM(hud.time, 'Asia/Hong_Kong')}`;
+      document.getElementById('hsiHudO').textContent = Math.round(hud.open);
+      document.getElementById('hsiHudH').textContent = Math.round(hud.high);
+      document.getElementById('hsiHudL').textContent = Math.round(hud.low);
+      document.getElementById('hsiHudC').textContent = Math.round(hud.close);
+      document.getElementById('hsiHudV').textContent = fmtVol(hud.volume);
+      document.getElementById('hsiHudVWAP').textContent = Math.round(hud.vwap);
+      document.getElementById('hsiHudTD').textContent = hud.tdUp ? `TD9 ↑${hud.tdUp}` : hud.tdDn ? `TD9 ↓${hud.tdDn}` : 'TD9 --';
+      document.getElementById('hsiMacdDif').textContent = hud.dif.toFixed(1);
+      document.getElementById('hsiMacdDea').textContent = hud.dea.toFixed(1);
+      document.getElementById('hsiMacdHist').textContent = hud.macd.toFixed(1);
     }
 
-    function renderAll() {
-      renderWatchlist();
-      renderMainHeader();
-      renderDirective();
-      drawChart();
-    }
+    function bindHsiEvents() {
+      document.getElementById('tabMag7').onclick = () => switchPage('MAG7');
+      document.getElementById('tabHsi').onclick = () => switchPage('HSI');
+      window.addEventListener('resize', () => { if (app.activePage === 'HSI') resizeHsiCanvases(); });
 
-    function restartSimTimer() {
-      if (state.sim.timerId) clearInterval(state.sim.timerId);
-      if (state.dataMode !== 'SIM' || !state.sim.running) return;
-      state.sim.timerId = setInterval(stepSimulation, Math.max(110, Math.floor(1000 / state.sim.speed)));
-    }
+      document.querySelectorAll('.hsi-sym-btn').forEach(b => {
+        b.onclick = () => { app.hsi.activeSym = b.dataset.hsisym; saveHsiState(); renderHsiAll(); };
+      });
+      document.getElementById('btnHsiLong').onclick = () => { app.hsi.direction = 'LONG'; app.hsi.state = ST.WAIT; saveHsiState(); renderHsiAll(); };
+      document.getElementById('btnHsiShort').onclick = () => { app.hsi.direction = 'SHORT'; app.hsi.state = ST.WAIT; saveHsiState(); renderHsiAll(); };
+      document.getElementById('btnHsiHoldToggle').onclick = () => {
+        if (app.hsi.holding) { app.hsi.holding = false; app.hsi.entryPrice = null; saveHsiState(); renderHsiAll(); }
+        else confirmHsiHold();
+      };
+      document.getElementById('selHsiContract').onchange = e => { app.hsi.contractMult = Number(e.target.value); saveHsiState(); renderHsiAll(); };
+      document.getElementById('selHsiConfirm').onchange = e => { app.hsi.confirmMode = e.target.value; saveHsiState(); };
+      document.getElementById('inpHsiKey').onchange = e => { const v = Number(e.target.value); if (v > 0) { app.hsi.keyLevel = v; app.hsi.state = ST.WAIT; saveHsiState(); renderHsiAll(); } };
+      document.getElementById('inpHsiEntry').onchange = e => { const v = Number(e.target.value); app.hsi.entryPrice = v > 0 ? v : null; saveHsiState(); renderHsiAll(); };
+      document.getElementById('inpHsiTol').onchange = e => { app.hsi.tolPts = Math.max(5, Number(e.target.value) || 25); saveHsiState(); renderHsiAll(); };
+      document.getElementById('inpHsiBuf').onchange = e => { app.hsi.bufPts = Math.max(5, Number(e.target.value) || 35); saveHsiState(); renderHsiAll(); };
+      document.getElementById('inpHsiHard').onchange = e => { app.hsi.hardPts = Math.max(10, Number(e.target.value) || 80); saveHsiState(); renderHsiAll(); };
+      document.getElementById('btnHsiResetStruct').onclick = () => { app.hsi.state = ST.WAIT; app.hsi.retestExtreme = null; saveHsiState(); renderHsiAll(); };
 
-    // --------------------------------------------------------------------------
-    // 11. 事件綁定
-    // --------------------------------------------------------------------------
-    function bindEvents() {
-      window.addEventListener('resize', resizeCanvas);
+      // 指標開關與畫線
+      document.querySelectorAll('[data-ind]').forEach(b => {
+        b.onclick = () => {
+          const k = b.dataset.ind;
+          app.hsi.indicators[k] = !app.hsi.indicators[k];
+          b.classList.toggle('on', app.hsi.indicators[k]);
+          saveHsiState(); drawHsiCharts();
+        };
+      });
+      document.getElementById('btnHsiDrawMode').onclick = () => {
+        app.hsi.drawMode = !app.hsi.drawMode;
+        document.getElementById('btnHsiDrawMode').classList.toggle('on-warn', app.hsi.drawMode);
+      };
+      document.getElementById('btnHsiClearLines').onclick = () => { app.hsi.lines = []; saveHsiState(); drawHsiCharts(); };
+      document.getElementById('btnHsiResetZoom').onclick = () => { app.hsi.chart.visible = 52; app.hsi.chart.offset = 0; drawHsiCharts(); };
 
-      // Canvas 滑鼠互動（縮放、平移、雙擊重置）
-      canvas.addEventListener('mousemove', e => {
-        const r = canvas.getBoundingClientRect();
-        state.chart.mouseX = e.clientX - r.left;
-        state.chart.mouseY = e.clientY - r.top;
-        if (state.chart.isDragging) {
-          const dx = e.clientX - state.chart.dragStartX;
-          const stepPx = Math.max(6, (r.width - 74) / state.chart.visibleCount);
-          state.chart.scrollOffset = Math.max(0, state.chart.dragStartOffset + Math.round(dx / stepPx));
-        }
-        drawChart();
-      });
-      canvas.addEventListener('mousedown', e => {
-        state.chart.isDragging = true;
-        state.chart.dragStartX = e.clientX;
-        state.chart.dragStartOffset = state.chart.scrollOffset;
-      });
-      window.addEventListener('mouseup', () => { state.chart.isDragging = false; });
-      canvas.addEventListener('mouseleave', () => { state.chart.mouseX = -1; state.chart.mouseY = -1; drawChart(); });
-      canvas.addEventListener('wheel', e => {
-        e.preventDefault();
-        state.chart.visibleCount = Math.min(110, Math.max(14, state.chart.visibleCount + (e.deltaY > 0 ? 4 : -4)));
-        drawChart();
-      }, { passive: false });
-      canvas.addEventListener('dblclick', () => {
-        state.chart.visibleCount = 46;
-        state.chart.scrollOffset = 0;
-        drawChart();
-      });
-
-      // 緊急止蝕橫幅
-      document.getElementById('btnDismissCritical').addEventListener('click', () => {
-        document.getElementById('criticalBanner').classList.add('hidden');
-      });
-      document.getElementById('btnFocusCritical').addEventListener('click', () => {
-        if (state.criticalSymbol) selectStock(state.criticalSymbol);
-      });
-
-      // 主圖按鈕
-      document.getElementById('btnQuickSimBounce').addEventListener('click', () => runScenario('BOUNCE'));
-      document.getElementById('btnQuickSimFail').addEventListener('click', () => runScenario('FAIL'));
-      document.getElementById('btnMainCallToggle').addEventListener('click', () => {
-        const s = state.stocks[state.selected];
-        s.heldCall = !s.heldCall;
-        savePersistedSettings();
-        renderAll();
-      });
-      document.getElementById('btnResetView').addEventListener('click', () => {
-        state.chart.visibleCount = 46;
-        state.chart.scrollOffset = 0;
-        drawChart();
-      });
-
-      // 關鍵位模式切換與手動鎖定
-      document.querySelectorAll('.kl-mode-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const s = state.stocks[state.selected];
-          s.klMode = btn.dataset.klmode;
-          if (s.levels[s.klMode] != null) s.keyLevel = s.levels[s.klMode];
-          s.retestState = STATE.WAITING;
-          document.getElementById('inlineKeyInput').value = fmtP(s.keyLevel);
-          renderAll();
+      // Canvas 縮放、平移、點擊畫線
+      [hsiCanvas, macdCanvas].forEach(cv => {
+        cv.addEventListener('mousemove', e => {
+          const r = cv.getBoundingClientRect();
+          app.hsi.chart.mx = e.clientX - r.left;
+          app.hsi.chart.my = e.clientY - r.top;
+          if (app.hsi.chart.dragging) {
+            const dx = e.clientX - app.hsi.chart.dragX;
+            app.hsi.chart.offset = Math.max(0, app.hsi.chart.dragOff + Math.round(dx / Math.max(5, (r.width - 80) / app.hsi.chart.visible)));
+          }
+          drawHsiCharts();
         });
+        cv.addEventListener('mousedown', e => {
+          if (cv === hsiCanvas && app.hsi.drawMode && app.hsi.chart.y2p) {
+            const r = cv.getBoundingClientRect();
+            const lv = Math.round(app.hsi.chart.y2p(e.clientY - r.top));
+            app.hsi.lines.push(lv);
+            app.hsi.drawMode = false;
+            document.getElementById('btnHsiDrawMode').classList.remove('on-warn');
+            saveHsiState(); drawHsiCharts();
+            return;
+          }
+          app.hsi.chart.dragging = true; app.hsi.chart.dragX = e.clientX; app.hsi.chart.dragOff = app.hsi.chart.offset;
+        });
+        cv.addEventListener('mouseleave', () => { app.hsi.chart.mx = -1; drawHsiCharts(); });
+        cv.addEventListener('wheel', e => {
+          e.preventDefault();
+          app.hsi.chart.visible = Math.min(120, Math.max(18, app.hsi.chart.visible + (e.deltaY > 0 ? 5 : -5)));
+          drawHsiCharts();
+        }, { passive: false });
+        cv.addEventListener('dblclick', () => { app.hsi.chart.visible = 52; app.hsi.chart.offset = 0; drawHsiCharts(); });
       });
-      const applyKey = () => {
-        const v = parseFloat(document.getElementById('inlineKeyInput').value);
-        if (!isNaN(v) && v > 0) {
-          const s = state.stocks[state.selected];
-          s.klMode = 'MANUAL';
-          s.levels.MANUAL = Number(v.toFixed(2));
-          s.keyLevel = s.levels.MANUAL;
-          s.retestState = STATE.WAITING;
-          document.getElementById('inlineKeyInput').blur();
-          renderAll();
+      window.addEventListener('mouseup', () => { app.hsi.chart.dragging = false; });
+
+      // 手動點數同步 + 模擬倍速 + 3 個測試按鈕
+      document.getElementById('btnHsiManualSync').onclick = () => {
+        const v = Number(document.getElementById('inpHsiManualPrice').value);
+        if (v > 5000) {
+          applyHsiPriceTick(app.hsi.activeSym, v, true);
+          showToast('INFO', app.hsi.activeSym, `📡 已手動同步 ${app.hsi.activeSym} 點數`, `最新點數：${v.toLocaleString()}`);
         }
       };
-      document.getElementById('btnApplyInlineKey').addEventListener('click', applyKey);
-      document.getElementById('inlineKeyInput').addEventListener('keydown', e => { if (e.key === 'Enter') applyKey(); });
-
-      // 風控設定
-      const syncRiskUI = () => {
-        document.getElementById('sliderTolerance').value = state.risk.tolerancePct;
-        document.getElementById('valTolerance').textContent = state.risk.tolerancePct.toFixed(2) + '%';
-        document.getElementById('sliderStopBuffer').value = state.risk.stopBufferPct;
-        document.getElementById('valStopBuffer').textContent = state.risk.stopBufferPct.toFixed(2) + '%';
-        document.getElementById('sliderBouncePct').value = state.risk.bouncePct;
-        document.getElementById('valBouncePct').textContent = state.risk.bouncePct.toFixed(2) + '%';
-        const bClose = document.getElementById('btnStopModeClose');
-        const bInst = document.getElementById('btnStopModeInstant');
-        if (state.risk.stopMode === 'CLOSE_1M') {
-          bClose.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition bg-blue-600 text-white';
-          bInst.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white';
-        } else {
-          bInst.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition bg-[#ff3b5c] text-white';
-          bClose.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white';
-        }
+      document.querySelectorAll('.hsi-spd-btn').forEach(b => {
+        b.onclick = () => {
+          app.hsi.simSpeed = Number(b.dataset.hsispd);
+          document.querySelectorAll('.hsi-spd-btn').forEach(x => x.className = 'seg-btn hsi-spd-btn');
+          b.className = 'seg-btn hsi-spd-btn active-blue';
+          restartHsiSim();
+        };
+      });
+      document.getElementById('btnHsiTestBounce').onclick = () => {
+        SoundFX.unlock();
+        const isLong = app.hsi.direction === 'LONG';
+        app.hsi.state = ST.RETESTING;
+        app.hsi.retestExtreme = isLong ? app.hsi.keyLevel - 10 : app.hsi.keyLevel + 10;
+        applyHsiPriceTick(app.hsi.activeSym, isLong ? app.hsi.keyLevel + app.hsi.tolPts + 18 : app.hsi.keyLevel - app.hsi.tolPts - 18, true);
       };
-      syncRiskUI();
-
-      document.getElementById('btnStopModeClose').addEventListener('click', () => { state.risk.stopMode = 'CLOSE_1M'; syncRiskUI(); savePersistedSettings(); });
-      document.getElementById('btnStopModeInstant').addEventListener('click', () => { state.risk.stopMode = 'INSTANT'; syncRiskUI(); savePersistedSettings(); });
-      document.getElementById('sliderTolerance').addEventListener('input', e => { state.risk.tolerancePct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); drawChart(); });
-      document.getElementById('sliderStopBuffer').addEventListener('input', e => { state.risk.stopBufferPct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); renderDirective(); drawChart(); });
-      document.getElementById('sliderBouncePct').addEventListener('input', e => { state.risk.bouncePct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); });
-
-      // 模擬倍速
-      document.getElementById('btnPlayPause').addEventListener('click', () => {
-        state.sim.running = !state.sim.running;
-        document.getElementById('btnPlayPause').textContent = state.sim.running ? '⏸ 暫停' : '▶ 繼續';
-        restartSimTimer();
-      });
-      document.querySelectorAll('.speed-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.sim.speed = Number(btn.dataset.speed);
-          document.querySelectorAll('.speed-btn').forEach(b => b.className = 'speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white');
-          btn.className = 'speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-bold';
-          restartSimTimer();
-        });
-      });
-
-      // 音效與推播
-      document.getElementById('btnToggleSound').addEventListener('click', () => {
-        state.soundEnabled = !state.soundEnabled;
-        document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
-        document.getElementById('soundText').textContent = state.soundEnabled ? '音效開' : '靜音';
-        if (state.soundEnabled) AudioFX.ensure();
-      });
-      document.getElementById('btnToggleNotify').addEventListener('click', async () => {
-        if (!('Notification' in window)) return;
-        if (Notification.permission === 'default') await Notification.requestPermission();
-        if (Notification.permission === 'granted') {
-          state.notifyEnabled = !state.notifyEnabled;
-          document.getElementById('notifyText').textContent = state.notifyEnabled ? '推播已開' : '桌面推播';
-        }
-      });
-
-      // 紀錄篩選
-      document.querySelectorAll('.log-filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.logFilter = btn.dataset.filter;
-          document.querySelectorAll('.log-filter-btn').forEach(b => b.className = 'log-filter-btn py-1 rounded-md text-slate-400 hover:text-white');
-          btn.className = 'log-filter-btn py-1 rounded-md bg-[#192131] text-white font-semibold';
-          renderLogs();
-        });
-      });
-      document.getElementById('btnClearLogs').addEventListener('click', () => { state.logs = []; renderLogs(); });
-
-      // 三種數據源設定彈窗
-      const modal = document.getElementById('dataModal');
-      const refreshModalPanels = () => {
-        document.querySelectorAll('.mode-pick-btn').forEach(btn => {
-          const active = btn.dataset.pickMode === state.pendingMode;
-          btn.className = active
-            ? 'mode-pick-btn p-3 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 text-left transition'
-            : 'mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition';
-        });
-        document.getElementById('panelFutu').classList.toggle('hidden', state.pendingMode !== 'FUTU');
-        document.getElementById('panelFinnhub').classList.toggle('hidden', state.pendingMode !== 'FINNHUB');
-        document.getElementById('panelSim').classList.toggle('hidden', state.pendingMode !== 'SIM');
+      document.getElementById('btnHsiTestStop').onclick = () => {
+        SoundFX.unlock();
+        app.hsi.holding = true;
+        if (!app.hsi.entryPrice) app.hsi.entryPrice = app.hsi.keyLevel;
+        const stopLine = computeHsiStopLine();
+        const breakP = app.hsi.direction === 'LONG' ? stopLine - 28 : stopLine + 28;
+        applyHsiPriceTick(app.hsi.activeSym, breakP, true);
       };
-
-      document.getElementById('btnOpenDataModal').addEventListener('click', () => {
-        state.pendingMode = state.dataMode;
-        document.getElementById('inputFutuUrl').value = state.futu.url;
-        document.getElementById('inputFinnhubKey').value = state.finnhub.apiKey;
-        refreshModalPanels();
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      });
-      const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
-      document.getElementById('btnCloseDataModal').addEventListener('click', closeModal);
-      document.getElementById('btnCancelDataModal').addEventListener('click', closeModal);
-
-      document.querySelectorAll('.mode-pick-btn').forEach(btn => {
-        btn.addEventListener('click', () => { state.pendingMode = btn.dataset.pickMode; refreshModalPanels(); });
-      });
-
-      document.getElementById('btnFutuConnect').addEventListener('click', () => {
-        state.futu.url = document.getElementById('inputFutuUrl').value.trim() || 'ws://localhost:8765';
-        state.dataMode = 'FUTU';
-        disconnectFinnhubWS();
-        if (state.sim.timerId) clearInterval(state.sim.timerId);
-        savePersistedSettings();
-        connectFutuLocalhost();
-      });
-      document.getElementById('btnFutuDisconnect').addEventListener('click', () => disconnectFutuLocalhost(true));
-      document.getElementById('btnFutuSnapshot').addEventListener('click', () => {
-        if (state.futu.ws && state.futu.ws.readyState === WebSocket.OPEN) {
-          state.futu.ws.send(JSON.stringify({ type: 'request_snapshot' }));
+      document.getElementById('btnHsiTestTD9').onclick = () => {
+        const d = app.hsi.data[app.hsi.activeSym];
+        const len = d.candles.length;
+        for (let i = Math.max(4, len - 9); i < len; i++) {
+          d.candles[i].close = d.candles[i - 4].close - 22;
+          d.candles[i].low = Math.min(d.candles[i].low, d.candles[i].close - 10);
         }
-      });
-
-      document.getElementById('btnSaveDataModal').addEventListener('click', () => {
-        state.futu.url = document.getElementById('inputFutuUrl').value.trim() || 'ws://localhost:8765';
-        state.finnhub.apiKey = document.getElementById('inputFinnhubKey').value.trim();
-        state.dataMode = state.pendingMode;
-        savePersistedSettings();
-
-        if (state.dataMode === 'FUTU') {
-          disconnectFinnhubWS();
-          if (state.sim.timerId) clearInterval(state.sim.timerId);
-          connectFutuLocalhost();
-        } else if (state.dataMode === 'FINNHUB') {
-          disconnectFutuLocalhost(true);
-          if (state.sim.timerId) clearInterval(state.sim.timerId);
-          connectFinnhubWS();
-        } else {
-          disconnectFutuLocalhost(true);
-          disconnectFinnhubWS();
-          updateSourcePill('SIM');
-          restartSimTimer();
-        }
-        closeModal();
-      });
+        d.lastPrice = d.candles[len - 1].close;
+        computeHsiIndicators(d.candles);
+        renderHsiAll();
+        showToast('BUY', app.hsi.activeSym, '✨ 恆指 1H 觸發神奇九轉低 9 轉', '留意小時線潛在轉折反彈訊號');
+      };
     }
 
     // 啟動
     window.addEventListener('DOMContentLoaded', () => {
-      loadPersistedSettings();
-      initMarketData();
+      cleanupOldKlines();
+      const saved = loadSettings();
+      initStocks(saved);
+      initHsiData();
+      syncRiskUI();
       bindEvents();
+      bindHsiEvents();
       updateClocks();
       setInterval(updateClocks, 1000);
       resizeCanvas();
       renderAll();
-      updateSourcePill('SIM');
-      restartSimTimer();
+      updateSourceBadge('SIM');
+      restartSim();
+      restartHsiSim();
     });
   </script>
 </body>
