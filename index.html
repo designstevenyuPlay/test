@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAG7 1m Retest 開市終端 | 富途 OpenD / Finnhub / 模擬</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            terminal: '#0b0e14',
+            card: '#121722',
+            cardHover: '#192131',
+            borderLine: '#1f2937',
+            bull: '#00d084',
+            bear: '#ff3b5c',
+            callBlue: '#3b82f6',
+            warn: '#f59e0b',
+            cyanKey: '#06b6d4'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #243047;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #374a6d;
+    }
+
+    /* 緊急止蝕全螢幕紅屏閃爍 */
+    @keyframes criticalFlash {
+      0%, 100% {
+        background-color: rgba(220, 38, 38, 0.96);
+        box-shadow: 0 0 32px rgba(255, 59, 92, 0.8);
+      }
+      50% {
+        background-color: rgba(136, 19, 55, 0.98);
+        box-shadow: 0 0 12px rgba(255, 59, 92, 0.35);
+      }
+    }
+    .animate-critical-flash {
+      animation: criticalFlash 0.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); }
+    }
+    .animate-pulse-warn {
+      animation: pulseWarn 1.5s infinite;
+    }
+
+    @keyframes pulseBear {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 59, 92, 0.65); }
+      50% { box-shadow: 0 0 0 7px rgba(255, 59, 92, 0); }
+    }
+    .animate-pulse-bear {
+      animation: pulseBear 1s infinite;
+    }
+
+    @keyframes toastIn {
+      from { transform: translateX(110%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    input[type="range"] {
+      accent-color: #3b82f6;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0e14] text-slate-200 selection:bg-blue-500/30">
+
+  <!-- 全螢幕頂部緊急止蝕警報橫幅（針對「揸緊 CALL」股票） -->
+  <div id="criticalBanner" class="hidden fixed top-0 inset-x-0 z-50 animate-critical-flash border-b-2 border-rose-300 px-4 py-3 text-white shadow-2xl">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl sm:text-3xl animate-bounce">🚨</span>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-white text-rose-700 font-black text-xs tracking-wider uppercase">揸緊 CALL 緊急止蝕</span>
+            <span id="criticalSymbol" class="text-lg sm:text-xl font-black tracking-tight">NVDA</span>
+            <span class="text-base sm:text-lg font-black">回測失敗跌穿！立即止蝕平倉 CALL</span>
+          </div>
+          <div id="criticalDetail" class="text-xs sm:text-sm font-mono tabular-nums text-rose-100 mt-0.5">
+            現價 $-- · 跌穿關鍵位 $--（止蝕線 $--）
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnFocusCritical" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/40 text-xs font-bold text-white transition">
+          切換至該股
+        </button>
+        <button id="btnDismissCritical" class="px-4 py-2 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-xs sm:text-sm font-black shadow transition">
+          ✓ 已知悉／解除警報
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右上角浮動 Toast -->
+  <div id="toastContainer" class="fixed top-16 right-4 z-40 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+  <!-- 1. 頂部狀態列 -->
+  <header class="sticky top-0 z-30 bg-[#121722]/95 backdrop-blur border-b border-[#1f2937] px-3 sm:px-4 py-2">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <!-- 品牌標題 + 雙時區實時時鐘 -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/25 border border-cyan-500/40 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">MAG7 1m Retest 開市終端</h1>
+            <p class="text-[11px] text-slate-400 hidden xl:block">開市 CALL 單實戰監測 · 富途 OpenD 本地零誤差同步</p>
+          </div>
+        </div>
+
+        <!-- 美東 ET + 香港 HKT + 開市倒數 -->
+        <div class="flex items-center gap-2 bg-[#0b0e14] border border-[#1f2937] rounded-xl px-2.5 py-1 text-[11px] font-mono tabular-nums">
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">ET</span>
+            <strong id="clockET" class="text-white">--:--:--</strong>
+          </div>
+          <span class="text-slate-700">|</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">HKT</span>
+            <strong id="clockHKT" class="text-slate-200">--:--:--</strong>
+          </div>
+          <span class="text-slate-700 hidden sm:inline">|</span>
+          <span id="marketSessionBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-slate-800 text-slate-300">
+            計算中...
+          </span>
+        </div>
+      </div>
+
+      <!-- 右側工具列：數據源膠囊按鈕、音效、推播 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button id="btnOpenDataModal" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0b0e14] hover:bg-[#192131] border border-[#28344a] text-xs font-semibold transition">
+          <span id="sourceStatusDot" class="w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse"></span>
+          <span id="sourceStatusLabel" class="text-slate-100">模擬行情</span>
+          <span id="sourceLatencyBadge" class="hidden text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">-- ms</span>
+        </button>
+
+        <button id="btnToggleSound" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-xs font-medium text-slate-200 transition">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden sm:inline" id="soundText">音效開</span>
+        </button>
+
+        <button id="btnToggleNotify" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-xs font-medium text-slate-300 transition">
+          <span>🔔</span>
+          <span class="hidden sm:inline" id="notifyText">桌面推播</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主體三欄式佈局 -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 sm:p-3 max-w-[1920px] w-full mx-auto">
+
+    <!-- 2. 左側七雄監控清單 -->
+    <aside class="lg:col-span-3 flex flex-col bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b border-[#1f2937] flex items-center justify-between">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-white">美股七雄監控清單</h2>
+          <p class="text-[11px] text-slate-400">開啟「揸緊 CALL」自動置頂並持久化</p>
+        </div>
+        <span id="heldCountBadge" class="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-lg bg-blue-500/15 text-blue-300 border border-blue-500/30">
+          持倉 0
+        </span>
+      </div>
+      <div id="watchlistContainer" class="flex-1 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+        <!-- JS 動態渲染 -->
+      </div>
+    </aside>
+
+    <!-- 3. 中央高 DPI 1分鐘 K 線主圖區 -->
+    <section class="lg:col-span-6 flex flex-col gap-2.5 min-w-0">
+      <!-- 頂部報價與控制工具列 -->
+      <div class="bg-[#121722] border border-[#1f2937] rounded-2xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="mainSymbol" class="text-xl font-black text-white tracking-tight">NVDA</h2>
+              <span id="mainName" class="text-xs text-slate-400 font-medium">輝達</span>
+              <span id="mainStateBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300">監測中</span>
+            </div>
+            <div class="flex items-center gap-2.5 mt-0.5 text-xs font-mono tabular-nums">
+              <span id="mainPrice" class="text-lg font-bold text-white">$--</span>
+              <span id="mainChange" class="text-xs font-semibold text-slate-400">--%</span>
+              <span class="text-slate-600">|</span>
+              <span class="text-[11px] text-amber-400">1m 收線 <strong id="candleTimer">00:60</strong></span>
+            </div>
+          </div>
+
+          <!-- 一鍵切換「揸緊 CALL」 + 模擬測試快捷鈕 -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btnQuickSimBounce" class="px-2.5 py-1.5 rounded-xl bg-[#00d084]/15 hover:bg-[#00d084]/25 border border-[#00d084]/40 text-[#00d084] text-[11px] font-bold transition" title="一鍵測試回測反彈提醒">
+              ▲ 模擬反彈
+            </button>
+            <button id="btnQuickSimFail" class="px-2.5 py-1.5 rounded-xl bg-[#ff3b5c]/15 hover:bg-[#ff3b5c]/25 border border-[#ff3b5c]/40 text-[#ff3b5c] text-[11px] font-bold transition" title="一鍵測試回測失敗止蝕">
+              ▼ 模擬失敗
+            </button>
+            <button id="btnMainCallToggle" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all shadow">
+              <span>⚡</span>
+              <span id="mainCallText">標記持有 CALL</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 關鍵位模式快速切換 + 手動價格輸入框 -->
+        <div class="pt-2.5 border-t border-[#1f2937] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 flex-wrap bg-[#0b0e14] p-1 rounded-xl border border-[#1f2937] text-[11px]">
+            <button data-klmode="PMH" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">PMH 盤前高</button>
+            <button data-klmode="ORB1" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">ORB1 開市1m</button>
+            <button data-klmode="ORB5" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">ORB5 開市5m</button>
+            <button data-klmode="MANUAL" class="kl-mode-btn px-2 py-1 rounded-lg font-semibold transition">手動鎖定</button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <label for="inlineKeyInput" class="text-[11px] text-cyan-400 font-semibold whitespace-nowrap">關鍵位 $</label>
+            <input id="inlineKeyInput" type="number" step="0.01" placeholder="輸入價位按 Enter"
+              class="w-24 sm:w-28 bg-[#0b0e14] border border-cyan-500/40 focus:border-cyan-400 rounded-lg px-2 py-1 text-xs font-mono tabular-nums text-white focus:outline-none" />
+            <button id="btnApplyInlineKey" class="px-2.5 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+              鎖定
+            </button>
+            <button id="btnResetView" class="px-2 py-1 rounded-lg bg-[#0b0e14] hover:bg-[#192131] border border-[#1f2937] text-slate-300 text-xs transition" title="重置視角至最新 K 線 (亦可雙擊圖表)">
+              ↺
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas 1分鐘 K 線圖容器 -->
+      <div class="relative flex-1 min-h-[420px] sm:min-h-[480px] bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden flex flex-col">
+        <!-- 十字準星即時 HUD -->
+        <div class="px-3 py-1.5 border-b border-[#1f2937] bg-[#0b0e14]/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums">
+          <span class="text-slate-400">HKT <strong id="hudTimeHKT" class="text-slate-200">--:--</strong></span>
+          <span class="text-slate-400">ET <strong id="hudTimeET" class="text-slate-300">--:--</strong></span>
+          <span class="text-slate-400">O <strong id="hudO" class="text-slate-200">--</strong></span>
+          <span class="text-slate-400">H <strong id="hudH" class="text-[#00d084]">--</strong></span>
+          <span class="text-slate-400">L <strong id="hudL" class="text-[#ff3b5c]">--</strong></span>
+          <span class="text-slate-400">C <strong id="hudC" class="text-white">--</strong></span>
+          <span class="text-slate-400">V <strong id="hudV" class="text-blue-400">--</strong></span>
+          <span class="text-amber-400">VWAP <strong id="hudVWAP">--</strong></span>
+        </div>
+
+        <div id="canvasWrapper" class="relative flex-1 w-full h-full cursor-crosshair">
+          <canvas id="klineCanvas" class="w-full h-full"></canvas>
+        </div>
+
+        <!-- 圖例列 -->
+        <div class="px-3 py-1.5 border-t border-[#1f2937] bg-[#0b0e14]/80 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] text-slate-400">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-cyan-400 inline-block"></span>關鍵位</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-2 bg-cyan-400/20 border border-cyan-400/40 inline-block rounded-sm"></span>容差帶</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t border-dashed border-[#ff3b5c] inline-block"></span>止蝕失效線</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 border-t border-dashed border-amber-400 inline-block"></span>VWAP</span>
+          </div>
+          <span class="hidden sm:inline text-slate-500">滾輪縮放 · 拖曳平移 · 雙擊重置</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 右側欄：操作指令、風控設定、模擬倍速、即時提醒紀錄 -->
+    <aside class="lg:col-span-3 flex flex-col gap-2.5 min-w-0">
+
+      <!-- 即時操作指令卡 -->
+      <div id="directiveCard" class="rounded-2xl p-3.5 border-2 transition-all bg-[#121722] border-slate-700">
+        <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider opacity-80 mb-1">
+          <span>CALL 單即時指令</span>
+          <span id="directiveTag" class="font-mono font-bold">NVDA</span>
+        </div>
+        <div id="directiveHeadline" class="text-base font-black leading-snug text-slate-200">
+          監測中 · 等待突破關鍵位
+        </div>
+        <p id="directiveSub" class="text-xs opacity-85 mt-1 leading-relaxed">
+          價格尚未有效突破設定關鍵位，保持耐心。
+        </p>
+        <div class="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono tabular-nums">
+          <span>關鍵位: <strong id="directiveKey" class="text-cyan-300">$--</strong></span>
+          <span>止蝕線: <strong id="directiveStop" class="text-[#ff3b5c]">$--</strong></span>
+        </div>
+      </div>
+
+      <!-- 風控設定（自動存入 localStorage） -->
+      <div class="bg-[#121722] border border-[#1f2937] rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-white">🛡️ 止蝕防插針風控設定</h3>
+          <span class="text-[10px] text-slate-400">自動儲存</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1 bg-[#0b0e14] p-1 rounded-xl border border-[#1f2937] text-[11px]">
+          <button id="btnStopModeClose" class="py-1.5 px-1 rounded-lg font-semibold text-center transition bg-blue-600 text-white">
+            收 1m 線確認<br><span class="text-[9px] font-normal opacity-85">防插針洗盤</span>
+          </button>
+          <button id="btnStopModeInstant" class="py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white">
+            即時觸價即報<br><span class="text-[9px] font-normal opacity-85">防急殺保命</span>
+          </button>
+        </div>
+
+        <div class="space-y-2 text-[11px]">
+          <div>
+            <div class="flex justify-between mb-0.5">
+              <span class="text-slate-400">回測容差 (Tolerance)</span>
+              <strong id="valTolerance" class="font-mono tabular-nums text-cyan-400">0.15%</strong>
+            </div>
+            <input id="sliderTolerance" type="range" min="0.05" max="0.50" step="0.01" value="0.15" class="w-full h-1.5 rounded-lg cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-0.5">
+              <span class="text-slate-400">止蝕緩衝 (Stop Buffer)</span>
+              <strong id="valStopBuffer" class="font-mono tabular-nums text-[#ff3b5c]">0.12%</strong>
+            </div>
+            <input id="sliderStopBuffer" type="range" min="0.05" max="0.60" step="0.01" value="0.12" class="w-full h-1.5 rounded-lg cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-0.5">
+              <span class="text-slate-400">反彈確認幅度 (Bounce)</span>
+              <strong id="valBouncePct" class="font-mono tabular-nums text-[#00d084]">0.18%</strong>
+            </div>
+            <input id="sliderBouncePct" type="range" min="0.05" max="0.50" step="0.01" value="0.18" class="w-full h-1.5 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 模擬倍速控制列（僅模擬模式顯示） -->
+      <div id="simBar" class="bg-[#121722] border border-[#1f2937] rounded-2xl p-2.5 flex items-center justify-between gap-2">
+        <span class="text-xs font-bold text-slate-300">🎮 模擬倍速</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btnPlayPause" class="px-2 py-1 rounded-lg bg-[#00d084]/15 border border-[#00d084]/40 text-[#00d084] text-[11px] font-bold">
+            ⏸ 暫停
+          </button>
+          <div class="flex bg-[#0b0e14] border border-[#1f2937] rounded-lg p-0.5 text-[10px] font-mono">
+            <button data-speed="1" class="speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-bold">1x</button>
+            <button data-speed="3" class="speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white">3x</button>
+            <button data-speed="10" class="speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white">10x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 實時提醒紀錄流 -->
+      <div class="flex-1 min-h-[210px] max-h-[360px] lg:max-h-none bg-[#121722] border border-[#1f2937] rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-3 py-2 border-b border-[#1f2937]">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-xs font-bold text-white">📋 實時提醒紀錄</h3>
+            <button id="btnClearLogs" class="text-[10px] text-slate-400 hover:text-[#ff3b5c] transition">清空</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1 bg-[#0b0e14] p-0.5 rounded-lg border border-[#1f2937] text-[10px]">
+            <button data-filter="ALL" class="log-filter-btn py-1 rounded-md bg-[#192131] text-white font-semibold">全部</button>
+            <button data-filter="BOUNCE" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-[#00d084]">▲ 反彈</button>
+            <button data-filter="FAIL" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-[#ff3b5c]">▼ 失敗</button>
+            <button data-filter="HELD" class="log-filter-btn py-1 rounded-md text-slate-400 hover:text-blue-400">⚡ CALL</button>
+          </div>
+        </div>
+        <div id="signalLogContainer" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+          <div class="h-28 flex flex-col items-center justify-center text-center text-slate-500 text-[11px]">
+            <span>📡 等待開市回測訊號觸發...</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- 三種數據源設定彈窗 -->
+  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#121722] border border-[#1f2937] rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#1f2937] flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">數據源與實時連線設定</h3>
+        <button id="btnCloseDataModal" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <!-- 三模式選擇卡片 -->
+        <div class="grid grid-cols-3 gap-2">
+          <button data-pick-mode="FUTU" class="mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition">
+            <div class="font-bold text-white">富途 OpenD</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Localhost WS 零誤差</div>
+          </button>
+          <button data-pick-mode="FINNHUB" class="mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition">
+            <div class="font-bold text-white">Finnhub Live</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">免費雲端 WS 串流</div>
+          </button>
+          <button data-pick-mode="SIM" class="mode-pick-btn p-3 rounded-xl border-2 border-blue-500 bg-blue-500/15 text-left transition">
+            <div class="font-bold text-white">模擬行情</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">離線演練 / 測試警報</div>
+          </button>
+        </div>
+
+        <!-- 富途 OpenD Localhost 設定面板 -->
+        <div id="panelFutu" class="hidden space-y-3 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937]">
+          <div>
+            <label for="inputFutuUrl" class="block font-semibold text-cyan-400 mb-1">本地橋接 WebSocket 網址</label>
+            <input id="inputFutuUrl" type="text" value="ws://localhost:8765"
+              class="w-full bg-[#121722] border border-[#1f2937] focus:border-cyan-400 rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnFutuConnect" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition">
+              立即連線
+            </button>
+            <button id="btnFutuDisconnect" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition">
+              斷開
+            </button>
+            <button id="btnFutuSnapshot" class="px-3 py-1.5 rounded-lg bg-blue-600/25 hover:bg-blue-600/40 border border-blue-500/40 text-blue-300 font-semibold transition">
+              重新拉取 Snapshot
+            </button>
+          </div>
+          <div id="futuDetailStatus" class="text-[11px] font-mono text-slate-400">狀態：尚未連線（請先啟動本地 futu_opend_bridge.py）</div>
+        </div>
+
+        <!-- Finnhub 設定面板 -->
+        <div id="panelFinnhub" class="hidden space-y-2.5 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937]">
+          <label for="inputFinnhubKey" class="block font-semibold text-cyan-400">Finnhub 免費 API Key</label>
+          <input id="inputFinnhubKey" type="password" placeholder="貼上您的 Finnhub Token..."
+            class="w-full bg-[#121722] border border-[#1f2937] focus:border-cyan-400 rounded-lg px-3 py-2 font-mono text-xs text-white focus:outline-none" />
+          <div id="finnhubDetailStatus" class="text-[11px] font-mono text-slate-400">狀態：未連線（斷線自動重連）</div>
+        </div>
+
+        <!-- 模擬模式說明 -->
+        <div id="panelSim" class="space-y-1.5 p-3.5 rounded-xl bg-[#0b0e14] border border-[#1f2937] text-slate-300">
+          <div class="font-semibold text-white">內建開市微結構模擬器</div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            無需外部連線即可測試 1x / 3x / 10x 倍速行情，並可使用主圖上方的「▲ 模擬反彈」與「▼ 模擬失敗」按鈕測試音效與紅屏警報。
+          </p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-[#1f2937] bg-[#0b0e14]/60 flex justify-end gap-2">
+        <button id="btnCancelDataModal" class="px-4 py-2 rounded-xl bg-[#192131] hover:bg-[#243047] text-xs font-medium text-slate-300">取消</button>
+        <button id="btnSaveDataModal" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white">套用並切換</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 核心應用程式邏輯 -->
+  <script>
+    /**
+     * ============================================================================
+     * MAG7 1m Retest 開市終端 (支援 富途 OpenD Localhost WS / Finnhub / 模擬)
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'mag7_retest_terminal_v2';
+
+    const STATE = {
+      WAITING: 'WAITING',
+      BREAKOUT: 'BREAKOUT',
+      RETESTING: 'RETESTING',
+      BOUNCE: 'BOUNCE',
+      FAILED: 'FAILED'
+    };
+
+    const STATE_UI = {
+      WAITING: { badge: '監測中', cls: 'bg-slate-700/70 text-slate-300 border border-slate-600/50', dot: 'bg-slate-400' },
+      BREAKOUT: { badge: '突破', cls: 'bg-blue-500/20 text-blue-300 border border-blue-500/40', dot: 'bg-blue-400' },
+      RETESTING: { badge: '回測中', cls: 'bg-amber-500/20 text-amber-300 border border-amber-500/50 animate-pulse-warn', dot: 'bg-amber-400' },
+      BOUNCE: { badge: '▲ 反彈確認', cls: 'bg-[#00d084]/20 text-[#00d084] border border-[#00d084]/50', dot: 'bg-[#00d084]' },
+      FAILED: { badge: '▼ 回測失敗', cls: 'bg-[#ff3b5c]/25 text-rose-200 border border-[#ff3b5c]/60 animate-pulse-bear', dot: 'bg-[#ff3b5c]' }
+    };
+
+    const MAG7 = [
+      { symbol: 'NVDA', name: '輝達', base: 141.20, vol: 0.0017 },
+      { symbol: 'AAPL', name: '蘋果', base: 232.50, vol: 0.0009 },
+      { symbol: 'MSFT', name: '微軟', base: 434.80, vol: 0.0010 },
+      { symbol: 'AMZN', name: '亞馬遜', base: 211.40, vol: 0.0013 },
+      { symbol: 'GOOGL', name: 'Alphabet', base: 182.60, vol: 0.0011 },
+      { symbol: 'META', name: 'Meta', base: 598.20, vol: 0.0014 },
+      { symbol: 'TSLA', name: '特斯拉', base: 356.80, vol: 0.0024 }
+    ];
+
+    // 全域狀態
+    const state = {
+      selected: 'NVDA',
+      dataMode: 'SIM', // 'FUTU' | 'FINNHUB' | 'SIM'
+      pendingMode: 'SIM',
+      futu: {
+        url: 'ws://localhost:8765',
+        ws: null,
+        connected: false,
+        opendConnected: false,
+        retryCount: 0,
+        retryTimer: null,
+        pingTimer: null,
+        latencyMs: null,
+        manualDisconnect: false
+      },
+      finnhub: {
+        apiKey: '',
+        ws: null,
+        connected: false,
+        retryCount: 0,
+        retryTimer: null
+      },
+      sim: {
+        running: true,
+        speed: 1,
+        secondsLeft: 60,
+        timerId: null
+      },
+      risk: {
+        stopMode: 'CLOSE_1M', // 'CLOSE_1M' | 'INSTANT'
+        tolerancePct: 0.15,
+        stopBufferPct: 0.12,
+        bouncePct: 0.18
+      },
+      soundEnabled: true,
+      notifyEnabled: false,
+      logFilter: 'ALL',
+      logs: [],
+      criticalSymbol: null,
+      heldMap: { NVDA: true },
+      stocks: {},
+      chart: {
+        visibleCount: 46,
+        scrollOffset: 0,
+        mouseX: -1,
+        mouseY: -1,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartOffset: 0
+      }
+    };
+
+    // --------------------------------------------------------------------------
+    // 1. localStorage 持久化（防誤按 F5 清空持倉與風控設定）
+    // --------------------------------------------------------------------------
+    function loadPersistedSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.futuUrl) state.futu.url = saved.futuUrl;
+        if (saved.finnhubKey) state.finnhub.apiKey = saved.finnhubKey;
+        if (saved.heldMap && typeof saved.heldMap === 'object') state.heldMap = saved.heldMap;
+        if (saved.risk) {
+          state.risk = { ...state.risk, ...saved.risk };
+        }
+      } catch (e) {}
+    }
+
+    function savePersistedSettings() {
+      try {
+        const heldMap = {};
+        Object.values(state.stocks).forEach(s => {
+          if (s.heldCall) heldMap[s.symbol] = true;
+        });
+        state.heldMap = heldMap;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          futuUrl: state.futu.url,
+          finnhubKey: state.finnhub.apiKey,
+          heldMap,
+          risk: state.risk
+        }));
+      } catch (e) {}
+    }
+
+    // --------------------------------------------------------------------------
+    // 2. Web Audio API 音效引擎
+    // --------------------------------------------------------------------------
+    const AudioFX = {
+      ctx: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, start, dur, type = 'triangle', vol = 0.14) {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      },
+      playBounce() {
+        if (!state.soundEnabled) return;
+        try {
+          this.ensure();
+          const t = this.ctx.currentTime;
+          this.tone(523.25, t, 0.12, 'triangle', 0.14);
+          this.tone(659.25, t + 0.09, 0.12, 'triangle', 0.15);
+          this.tone(783.99, t + 0.18, 0.18, 'triangle', 0.16);
+        } catch (e) {}
+      },
+      playFail(isHeldCall = false) {
+        if (!state.soundEnabled) return;
+        try {
+          this.ensure();
+          const repeats = isHeldCall ? 3 : 1;
+          const base = this.ctx.currentTime;
+          for (let r = 0; r < repeats; r++) {
+            const off = r * 0.40;
+            this.tone(isHeldCall ? 880 : 392, base + off, 0.14, isHeldCall ? 'sawtooth' : 'triangle', 0.13);
+            this.tone(isHeldCall ? 440 : 293.66, base + off + 0.15, 0.20, isHeldCall ? 'sawtooth' : 'triangle', 0.15);
+          }
+        } catch (e) {}
+      }
+    };
+
+    // --------------------------------------------------------------------------
+    // 3. 雙時區時鐘與美股開市倒數（自動處理夏令/冬令時）
+    // --------------------------------------------------------------------------
+    function updateClocks() {
+      const now = new Date();
+      document.getElementById('clockET').textContent = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(now);
+      document.getElementById('clockHKT').textContent = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(now);
+
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).formatToParts(now);
+      const getP = t => parts.find(p => p.type === t)?.value || '';
+      const wd = getP('weekday');
+      const sec = parseInt(getP('hour'), 10) * 3600 + parseInt(getP('minute'), 10) * 60 + parseInt(getP('second'), 10);
+      const openSec = 9 * 3600 + 30 * 60;
+      const closeSec = 16 * 3600;
+      const preSec = 4 * 3600;
+
+      const badge = document.getElementById('marketSessionBadge');
+      if (wd === 'Sat' || wd === 'Sun') {
+        badge.textContent = '休市 (週末)';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-slate-800 text-slate-400';
+      } else if (sec >= openSec && sec < closeSec) {
+        badge.textContent = '🟢 開市交易中';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-[#00d084]/20 text-[#00d084] border border-[#00d084]/40';
+      } else if (sec >= preSec && sec < openSec) {
+        const d = openSec - sec;
+        badge.textContent = `⏳ 盤前倒數 ${String(Math.floor(d/3600)).padStart(2,'0')}:${String(Math.floor((d%3600)/60)).padStart(2,'0')}:${String(d%60).padStart(2,'0')}`;
+        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        badge.textContent = '🌙 盤後／休市';
+        badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-sans font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+      }
+    }
+
+    // 格式化工具（統一支援 Unix 秒轉 HKT / ET）
+    const fmtP = v => (v == null || isNaN(v)) ? '--' : Number(v).toFixed(2);
+    const fmtVol = v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v || 0));
+    const fmtHM = (unixSec, tz = 'Asia/Hong_Kong') => new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(new Date(unixSec * 1000));
+    const fmtHMS = ms => new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).format(new Date(ms));
+
+    // 重新計算整段日內 VWAP
+    function recomputeVWAP(stock) {
+      let cumPV = 0, cumV = 0;
+      stock.candles.forEach(c => {
+        const typ = (c.high + c.low + c.close) / 3;
+        const vol = Math.max(1, c.volume || 1);
+        cumPV += typ * vol;
+        cumV += vol;
+        c.vwap = cumPV / cumV;
+      });
+      stock.cumPV = cumPV;
+      stock.cumV = cumV;
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. 初始化七雄資料（Unix 秒時間戳）
+    // --------------------------------------------------------------------------
+    function initMarketData() {
+      const curMinSec = Math.floor(Date.now() / 60000) * 60;
+      const count = 42;
+
+      MAG7.forEach((cfg, idx) => {
+        const candles = [];
+        let p = cfg.base;
+        for (let i = count; i >= 1; i--) {
+          const ts = curMinSec - i * 60;
+          const o = p;
+          const drift = (Math.random() - 0.49) * cfg.vol * p;
+          const c = Math.max(1, Number((o + drift).toFixed(2)));
+          const h = Number((Math.max(o, c) + Math.random() * cfg.vol * p * 0.7).toFixed(2));
+          const l = Number((Math.min(o, c) - Math.random() * cfg.vol * p * 0.7).toFixed(2));
+          const v = Math.floor(85000 + Math.random() * 240000);
+          candles.push({ time: ts, open: o, high: h, low: l, close: c, volume: v, vwap: c, marker: null });
+          p = c;
+        }
+        candles.push({ time: curMinSec, open: p, high: p, low: p, close: p, volume: 18000, vwap: p, marker: null });
+
+        const openIdx = Math.max(0, candles.length - 16);
+        const orb1 = Number(candles[openIdx].high.toFixed(2));
+        const orb5 = Number(Math.max(...candles.slice(openIdx, openIdx + 5).map(c => c.high)).toFixed(2));
+        const pmh = Number(Math.max(...candles.slice(0, openIdx).map(c => c.high)).toFixed(2));
+
+        const stock = {
+          symbol: cfg.symbol,
+          name: cfg.name,
+          vol: cfg.vol,
+          prevClose: candles[0].open,
+          lastPrice: p,
+          candles,
+          cumPV: 0,
+          cumV: 0,
+          levels: { PMH: pmh, ORB1: orb1, ORB5: orb5, MANUAL: pmh },
+          klMode: 'PMH',
+          keyLevel: pmh,
+          heldCall: Boolean(state.heldMap[cfg.symbol]),
+          retestState: STATE.WAITING,
+          cooldown: 0,
+          simBias: idx % 2 === 0 ? 0.25 : -0.15,
+          simTicks: 0
+        };
+        recomputeVWAP(stock);
+        state.stocks[cfg.symbol] = stock;
+      });
+    }
+
+    function getStopLine(keyLevel) {
+      return Number((keyLevel * (1 - state.risk.stopBufferPct / 100)).toFixed(2));
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. Retest 狀態機核心判定
+    // --------------------------------------------------------------------------
+    function evaluateRetest(stock, isCandleClose = false) {
+      if (!stock.candles.length || !stock.keyLevel) return;
+      const candle = stock.candles[stock.candles.length - 1];
+      const price = candle.close;
+      const key = stock.keyLevel;
+      const tol = key * (state.risk.tolerancePct / 100);
+      const stopLine = getStopLine(key);
+      const bounceTarget = key * (1 + state.risk.bouncePct / 100);
+
+      if (stock.retestState === STATE.BOUNCE || stock.retestState === STATE.FAILED) {
+        if (stock.cooldown > 0) {
+          stock.cooldown--;
+          if (stock.cooldown === 0) stock.retestState = STATE.WAITING;
+        }
+        return;
+      }
+
+      if (stock.retestState === STATE.WAITING) {
+        if (price > key + tol * 0.7) {
+          stock.retestState = STATE.BREAKOUT;
+          if (!candle.marker) candle.marker = { type: 'BO', label: 'BO' };
+        }
+        return;
+      }
+
+      if (stock.retestState === STATE.BREAKOUT) {
+        if (candle.low <= key + tol && price >= stopLine) {
+          stock.retestState = STATE.RETESTING;
+        } else if (price < stopLine && (state.risk.stopMode === 'INSTANT' || isCandleClose)) {
+          triggerSignal(stock, 'FAIL', '急殺跌穿關鍵位與止蝕線，立即止蝕走 CALL');
+        }
+        return;
+      }
+
+      if (stock.retestState === STATE.RETESTING) {
+        if (candle.low <= key + tol && price >= bounceTarget) {
+          triggerSignal(stock, 'BOUNCE', '回測關鍵位企穩反彈確認，繼續揸住 CALL');
+          return;
+        }
+        if (price < stopLine) {
+          if (state.risk.stopMode === 'INSTANT') {
+            triggerSignal(stock, 'FAIL', '【即時觸價】跌穿止蝕失效線，立即止蝕平倉 CALL');
+          } else if (isCandleClose) {
+            triggerSignal(stock, 'FAIL', '【1m 收線確認】實體跌穿止蝕線，回測失敗立即止蝕 CALL');
+          }
+        }
+      }
+    }
+
+    function triggerSignal(stock, type, reason) {
+      const candle = stock.candles[stock.candles.length - 1];
+      const now = Date.now();
+      const stopLine = getStopLine(stock.keyLevel);
+
+      if (type === 'BOUNCE') {
+        stock.retestState = STATE.BOUNCE;
+        if (candle) candle.marker = { type: 'BOUNCE', label: '▲ 反彈' };
+        AudioFX.playBounce();
+      } else {
+        stock.retestState = STATE.FAILED;
+        if (candle) candle.marker = { type: 'FAIL', label: '▼ 失敗' };
+        AudioFX.playFail(stock.heldCall);
+        if (stock.heldCall) {
+          state.criticalSymbol = stock.symbol;
+          document.getElementById('criticalSymbol').textContent = stock.symbol;
+          document.getElementById('criticalDetail').textContent =
+            `現價 $${fmtP(stock.lastPrice)} · 跌穿關鍵位 $${fmtP(stock.keyLevel)}（止蝕線 $${fmtP(stopLine)}）`;
+          document.getElementById('criticalBanner').classList.remove('hidden');
+        }
+      }
+
+      stock.cooldown = 16;
+      const item = {
+        time: now,
+        symbol: stock.symbol,
+        type,
+        price: stock.lastPrice,
+        keyLevel: stock.keyLevel,
+        heldCall: stock.heldCall,
+        reason
+      };
+      state.logs.unshift(item);
+      if (state.logs.length > 80) state.logs.pop();
+
+      renderLogs();
+      showToast(item);
+      pushDesktopNotify(item);
+    }
+
+    function showToast(item) {
+      const box = document.getElementById('toastContainer');
+      const isB = item.type === 'BOUNCE';
+      const el = document.createElement('div');
+      el.className = `toast-enter pointer-events-auto cursor-pointer rounded-2xl p-3 shadow-2xl border backdrop-blur-md transition hover:scale-[1.02] ${
+        isB ? 'bg-[#0b241c]/95 border-[#00d084]/60 text-emerald-100' : 'bg-[#2c1114]/95 border-[#ff3b5c]/70 text-rose-100'
+      }`;
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 text-xs font-black">
+              <span>${isB ? '▲' : '▼'} ${item.symbol}</span>
+              ${item.heldCall ? '<span class="px-1.5 py-0.5 rounded bg-blue-500/30 text-blue-200 text-[10px]">揸緊 CALL</span>' : ''}
+              <span class="px-1.5 py-0.5 rounded text-[10px] ${isB ? 'bg-[#00d084]/25 text-[#00d084]' : 'bg-[#ff3b5c]/35 text-rose-200'}">
+                ${isB ? '反彈確認' : '失敗止蝕'}
+              </span>
+            </div>
+            <p class="text-[11px] opacity-90 mt-1">${item.reason}</p>
+            <div class="text-[10px] font-mono tabular-nums opacity-75 mt-1">現價 $${fmtP(item.price)} · 關鍵位 $${fmtP(item.keyLevel)}</div>
+          </div>
+          <span class="text-[10px] font-mono opacity-60">${fmtHMS(item.time)}</span>
+        </div>
+      `;
+      el.addEventListener('click', () => { selectStock(item.symbol); el.remove(); });
+      box.prepend(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 6500);
+    }
+
+    function pushDesktopNotify(item) {
+      if (!state.notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const isB = item.type === 'BOUNCE';
+      try {
+        const n = new Notification(
+          isB ? `▲ ${item.symbol} 回測反彈！繼續揸住 CALL` : `🚨 ${item.symbol} 回測失敗！立即止蝕 CALL`,
+          { body: `現價 $${fmtP(item.price)} | 關鍵位 $${fmtP(item.keyLevel)}\n${item.reason}` }
+        );
+        n.onclick = () => { window.focus(); selectStock(item.symbol); };
+      } catch (e) {}
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. 富途 OpenD Localhost WebSocket 協議實作（含自動重連與延遲 Ping/Pong）
+    // --------------------------------------------------------------------------
+    function connectFutuLocalhost() {
+      disconnectFutuLocalhost(false);
+      state.futu.manualDisconnect = false;
+      const url = state.futu.url.trim() || 'ws://localhost:8765';
+      const statusEl = document.getElementById('futuDetailStatus');
+      statusEl.textContent = `狀態：正在連線至 ${url} ...`;
+      updateSourcePill('CONNECTING');
+
+      try {
+        const ws = new WebSocket(url);
+        state.futu.ws = ws;
+
+        ws.onopen = () => {
+          state.futu.connected = true;
+          state.futu.retryCount = 0;
+          statusEl.textContent = `狀態：已連線至 ${url}（等待 Snapshot...）`;
+          updateSourcePill('CONNECTED');
+
+          // 每 15 秒發送 ping 計算延遲
+          if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
+          const sendPing = () => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
+            }
+          };
+          sendPing();
+          state.futu.pingTimer = setInterval(sendPing, 15000);
+        };
+
+        ws.onmessage = evt => {
+          try {
+            const msg = JSON.parse(evt.data);
+            handleFutuMessage(msg);
+          } catch (e) {}
+        };
+
+        ws.onerror = () => {
+          statusEl.textContent = `狀態：無法連上 ${url}（請確認本地 futu_opend_bridge.py 已啟動）`;
+          updateSourcePill('ERROR');
+        };
+
+        ws.onclose = () => {
+          state.futu.connected = false;
+          state.futu.latencyMs = null;
+          if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
+          if (state.dataMode === 'FUTU' && !state.futu.manualDisconnect) {
+            state.futu.retryCount++;
+            statusEl.textContent = `狀態：已離線，3 秒後自動重連（第 ${state.futu.retryCount} 次重試）...`;
+            updateSourcePill('ERROR');
+            state.futu.retryTimer = setTimeout(() => {
+              if (state.dataMode === 'FUTU' && !state.futu.manualDisconnect) connectFutuLocalhost();
+            }, 3000);
+          }
+        };
+      } catch (e) {
+        statusEl.textContent = `狀態：無效的 WebSocket 網址 ${url}`;
+        updateSourcePill('ERROR');
+      }
+    }
+
+    function disconnectFutuLocalhost(isManual = true) {
+      if (isManual) state.futu.manualDisconnect = true;
+      if (state.futu.retryTimer) clearTimeout(state.futu.retryTimer);
+      if (state.futu.pingTimer) clearInterval(state.futu.pingTimer);
+      if (state.futu.ws) {
+        try { state.futu.ws.close(); } catch (e) {}
+        state.futu.ws = null;
+      }
+      state.futu.connected = false;
+      state.futu.latencyMs = null;
+      if (isManual) {
+        document.getElementById('futuDetailStatus').textContent = '狀態：已手動斷開連線';
+        updateSourcePill('ERROR');
+      }
+    }
+
+    function handleFutuMessage(msg) {
+      const type = msg.type;
+
+      // (a) snapshot：載入七雄歷史 1m K 線與 PMH/ORB1/ORB5
+      if (type === 'snapshot' && msg.data) {
+        Object.keys(msg.data).forEach(sym => {
+          const stock = state.stocks[sym];
+          const d = msg.data[sym];
+          if (!stock || !d) return;
+
+          if (Array.isArray(d.candles) && d.candles.length) {
+            stock.candles = d.candles.map(c => ({
+              time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
+              volume: c.volume || 0, vwap: c.close, marker: null
+            }));
+            recomputeVWAP(stock);
+          }
+          if (d.pmh != null) stock.levels.PMH = Number(d.pmh);
+          if (d.orb1 != null) stock.levels.ORB1 = Number(d.orb1);
+          if (d.orb5 != null) stock.levels.ORB5 = Number(d.orb5);
+          if (d.prev_close != null) stock.prevClose = Number(d.prev_close);
+          if (d.last_price != null) stock.lastPrice = Number(d.last_price);
+          else if (stock.candles.length) stock.lastPrice = stock.candles[stock.candles.length - 1].close;
+
+          // 若目前模式不是手動鎖定，自動更新關鍵位
+          if (stock.klMode !== 'MANUAL' && stock.levels[stock.klMode] != null) {
+            stock.keyLevel = stock.levels[stock.klMode];
+          }
+          evaluateRetest(stock, false);
+        });
+        document.getElementById('futuDetailStatus').textContent = `狀態：已同步 Snapshot（來源：${msg.source || 'futu_opend'}）`;
+        renderAll();
+        return;
+      }
+
+      // (b) kline：原地更新或收線推入新 K 線
+      if (type === 'kline' && msg.symbol && msg.candle) {
+        const stock = state.stocks[msg.symbol];
+        if (!stock) return;
+        const c = msg.candle;
+        const candles = stock.candles;
+        const last = candles[candles.length - 1];
+
+        if (msg.pmh != null) stock.levels.PMH = Number(msg.pmh);
+        if (msg.orb1 != null) stock.levels.ORB1 = Number(msg.orb1);
+        if (msg.orb5 != null) stock.levels.ORB5 = Number(msg.orb5);
+        if (stock.klMode !== 'MANUAL' && stock.levels[stock.klMode] != null) {
+          stock.keyLevel = stock.levels[stock.klMode];
+        }
+
+        if (last && c.time === last.time) {
+          last.open = c.open; last.high = c.high; last.low = c.low; last.close = c.close; last.volume = c.volume || 0;
+          stock.lastPrice = c.close;
+          recomputeVWAP(stock);
+          evaluateRetest(stock, false);
+        } else if (!last || c.time > last.time) {
+          // 上一根 K 線正式收線，觸發「收 1m 線確認」
+          if (last) evaluateRetest(stock, true);
+          candles.push({
+            time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
+            volume: c.volume || 0, vwap: c.close, marker: null
+          });
+          if (candles.length > 180) candles.shift();
+          stock.lastPrice = c.close;
+          recomputeVWAP(stock);
+          evaluateRetest(stock, false);
+        }
+        renderAll();
+        return;
+      }
+
+      // (c) quote：即時更新最新價與未收線 K 線，即時模式立刻判斷止蝕
+      if (type === 'quote' && msg.symbol && typeof msg.price === 'number') {
+        const stock = state.stocks[msg.symbol];
+        if (!stock) return;
+        stock.lastPrice = msg.price;
+        if (msg.prev_close != null) stock.prevClose = Number(msg.prev_close);
+        if (msg.pmh != null) {
+          stock.levels.PMH = Number(msg.pmh);
+          if (stock.klMode === 'PMH') stock.keyLevel = stock.levels.PMH;
+        }
+        const last = stock.candles[stock.candles.length - 1];
+        if (last) {
+          last.close = msg.price;
+          if (msg.price > last.high) last.high = msg.price;
+          if (msg.price < last.low) last.low = msg.price;
+        }
+        if (state.risk.stopMode === 'INSTANT') {
+          evaluateRetest(stock, false);
+        }
+        renderAll();
+        return;
+      }
+
+      // (d) status & pong
+      if (type === 'status') {
+        state.futu.opendConnected = Boolean(msg.opend_connected);
+        document.getElementById('futuDetailStatus').textContent = `狀態：${msg.message || (state.futu.opendConnected ? 'OpenD 已連線' : 'OpenD 未連線')}`;
+        updateSourcePill(state.futu.opendConnected ? 'CONNECTED' : 'CONNECTING');
+      } else if (type === 'pong' && msg.ts) {
+        state.futu.latencyMs = Math.max(1, Date.now() - Number(msg.ts));
+        updateSourcePill(state.futu.connected ? 'CONNECTED' : 'ERROR');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. Finnhub Live WebSocket（含自動重連）
+    // --------------------------------------------------------------------------
+    function connectFinnhubWS() {
+      disconnectFinnhubWS();
+      const key = state.finnhub.apiKey.trim();
+      const statusEl = document.getElementById('finnhubDetailStatus');
+      if (!key) {
+        statusEl.textContent = '狀態：請輸入 Finnhub API Key';
+        updateSourcePill('ERROR');
+        return;
+      }
+      statusEl.textContent = '狀態：正在連線至 Finnhub WS...';
+      updateSourcePill('CONNECTING');
+
+      try {
+        const ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
+        state.finnhub.ws = ws;
+        ws.onopen = () => {
+          state.finnhub.connected = true;
+          state.finnhub.retryCount = 0;
+          statusEl.textContent = '狀態：已連線，即時訂閱美股七雄成交中';
+          updateSourcePill('CONNECTED');
+          MAG7.forEach(m => ws.send(JSON.stringify({ type: 'subscribe', symbol: m.symbol })));
+        };
+        ws.onmessage = evt => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.type === 'trade' && Array.isArray(msg.data)) {
+              msg.data.forEach(tr => {
+                const stock = state.stocks[tr.s];
+                if (!stock || typeof tr.p !== 'number') return;
+                const minSec = Math.floor((tr.t || Date.now()) / 60000) * 60;
+                const last = stock.candles[stock.candles.length - 1];
+                stock.lastPrice = tr.p;
+                if (!last || minSec > last.time) {
+                  if (last) evaluateRetest(stock, true);
+                  stock.candles.push({ time: minSec, open: tr.p, high: tr.p, low: tr.p, close: tr.p, volume: tr.v || 100, vwap: tr.p, marker: null });
+                  if (stock.candles.length > 180) stock.candles.shift();
+                } else {
+                  last.close = tr.p;
+                  if (tr.p > last.high) last.high = tr.p;
+                  if (tr.p < last.low) last.low = tr.p;
+                  last.volume += (tr.v || 100);
+                }
+                recomputeVWAP(stock);
+                evaluateRetest(stock, false);
+              });
+              renderAll();
+            }
+          } catch (e) {}
+        };
+        ws.onclose = () => {
+          state.finnhub.connected = false;
+          if (state.dataMode === 'FINNHUB') {
+            state.finnhub.retryCount++;
+            statusEl.textContent = `狀態：連線中斷，3 秒後重試（第 ${state.finnhub.retryCount} 次）...`;
+            updateSourcePill('ERROR');
+            state.finnhub.retryTimer = setTimeout(() => {
+              if (state.dataMode === 'FINNHUB') connectFinnhubWS();
+            }, 3000);
+          }
+        };
+      } catch (e) {
+        updateSourcePill('ERROR');
+      }
+    }
+
+    function disconnectFinnhubWS() {
+      if (state.finnhub.retryTimer) clearTimeout(state.finnhub.retryTimer);
+      if (state.finnhub.ws) {
+        try { state.finnhub.ws.close(); } catch (e) {}
+        state.finnhub.ws = null;
+      }
+      state.finnhub.connected = false;
+    }
+
+    function updateSourcePill(status) {
+      const dot = document.getElementById('sourceStatusDot');
+      const label = document.getElementById('sourceStatusLabel');
+      const lat = document.getElementById('sourceLatencyBadge');
+      const simBar = document.getElementById('simBar');
+
+      if (state.dataMode === 'SIM') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse';
+        label.textContent = '模擬行情';
+        lat.classList.add('hidden');
+        simBar.classList.remove('hidden');
+      } else {
+        simBar.classList.add('hidden');
+        const name = state.dataMode === 'FUTU' ? '富途 OpenD' : 'Finnhub WS';
+        if (status === 'CONNECTED') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-[#00d084] animate-pulse';
+          label.textContent = `${name} 已連線`;
+        } else if (status === 'CONNECTING') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+          label.textContent = `${name} 連線中`;
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-[#ff3b5c]';
+          label.textContent = `${name} 離線`;
+        }
+        if (state.dataMode === 'FUTU' && state.futu.latencyMs != null) {
+          lat.textContent = `${state.futu.latencyMs} ms`;
+          lat.classList.remove('hidden');
+        } else {
+          lat.classList.add('hidden');
+        }
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. 模擬器與劇本測試
+    // --------------------------------------------------------------------------
+    function stepSimulation() {
+      if (state.dataMode !== 'SIM') return;
+      state.sim.secondsLeft -= 2;
+      let isNewMin = false;
+      if (state.sim.secondsLeft <= 0) {
+        state.sim.secondsLeft = 60;
+        isNewMin = true;
+      }
+
+      Object.values(state.stocks).forEach(stock => {
+        const candles = stock.candles;
+        let cur = candles[candles.length - 1];
+        if (isNewMin) {
+          evaluateRetest(stock, true);
+          const o = cur.close;
+          cur = { time: cur.time + 60, open: o, high: o, low: o, close: o, volume: 12000, vwap: o, marker: null };
+          candles.push(cur);
+          if (candles.length > 160) candles.shift();
+        }
+        stock.simTicks++;
+        if (stock.simTicks > 12) {
+          stock.simTicks = 0;
+          stock.simBias = stock.retestState === STATE.WAITING ? (cur.close < stock.keyLevel ? 0.35 : -0.15)
+            : stock.retestState === STATE.BREAKOUT ? -0.32
+            : (Math.random() < 0.52 ? 0.45 : -0.45);
+        }
+        const delta = cur.close * stock.vol * 0.32 * ((Math.random() - 0.5) * 2 + stock.simBias);
+        const nextP = Math.max(1, Number((cur.close + delta).toFixed(2)));
+        cur.close = nextP;
+        if (nextP > cur.high) cur.high = nextP;
+        if (nextP < cur.low) cur.low = nextP;
+        cur.volume += Math.floor(4000 + Math.random() * 14000);
+        stock.lastPrice = nextP;
+        recomputeVWAP(stock);
+        evaluateRetest(stock, false);
+      });
+      renderAll();
+    }
+
+    function runScenario(type) {
+      const stock = state.stocks[state.selected];
+      if (!stock || !stock.candles.length) return;
+      const c = stock.candles[stock.candles.length - 1];
+      const key = stock.keyLevel;
+      const tol = key * (state.risk.tolerancePct / 100);
+      const stopLine = getStopLine(key);
+
+      if (type === 'BOUNCE') {
+        c.low = Number((key - tol * 0.3).toFixed(2));
+        c.close = Number((key * (1 + state.risk.bouncePct / 100) + tol * 0.35).toFixed(2));
+        c.high = Math.max(c.high, Number((c.close + tol * 0.2).toFixed(2)));
+        stock.lastPrice = c.close;
+        stock.retestState = STATE.RETESTING;
+        triggerSignal(stock, 'BOUNCE', '【測試劇本】回踩關鍵位留長下影線反彈確認，繼續揸住 CALL');
+      } else {
+        c.high = Math.max(c.high, Number((key + tol * 0.2).toFixed(2)));
+        c.close = Number((stopLine - tol * 0.8).toFixed(2));
+        c.low = Math.min(c.low, Number((c.close - tol * 0.3).toFixed(2)));
+        stock.lastPrice = c.close;
+        stock.retestState = STATE.RETESTING;
+        triggerSignal(stock, 'FAIL', '【測試劇本】實體跌穿關鍵位與止蝕線，立即止蝕平倉 CALL');
+      }
+      recomputeVWAP(stock);
+      renderAll();
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. UI 渲染
+    // --------------------------------------------------------------------------
+    function renderWatchlist() {
+      const box = document.getElementById('watchlistContainer');
+      box.innerHTML = '';
+      const list = Object.values(state.stocks).sort((a, b) => (a.heldCall === b.heldCall ? 0 : a.heldCall ? -1 : 1));
+      document.getElementById('heldCountBadge').textContent = `持倉 ${list.filter(s => s.heldCall).length}`;
+
+      list.forEach(stock => {
+        const pct = stock.prevClose ? ((stock.lastPrice - stock.prevClose) / stock.prevClose) * 100 : 0;
+        const isUp = pct >= 0;
+        const isSel = stock.symbol === state.selected;
+        const ui = STATE_UI[stock.retestState];
+
+        const card = document.createElement('div');
+        card.className = `rounded-xl p-2.5 border transition-all cursor-pointer ${
+          stock.heldCall
+            ? (isSel ? 'bg-blue-950/45 border-[#3b82f6] shadow-lg shadow-blue-950/50' : 'bg-blue-950/20 border-[#3b82f6]/75')
+            : (isSel ? 'bg-[#192131] border-cyan-500/60' : 'bg-[#0b0e14]/80 border-[#1f2937] hover:bg-[#151d2b]')
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-black text-sm text-white">${stock.symbol}</span>
+              <span class="text-[11px] text-slate-400 truncate">${stock.name}</span>
+            </div>
+            <div class="text-right font-mono tabular-nums">
+              <span class="text-sm font-bold text-white">$${fmtP(stock.lastPrice)}</span>
+              <span class="text-[11px] font-semibold ml-1 ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}">
+                ${isUp ? '+' : ''}${pct.toFixed(2)}%
+              </span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-1.5 mt-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ui.cls}">
+              <span class="w-1.5 h-1.5 rounded-full ${ui.dot}"></span>${ui.badge}
+            </span>
+            <span class="text-[10px] font-mono tabular-nums text-cyan-400">${stock.klMode} $${fmtP(stock.keyLevel)}</span>
+          </div>
+          <div class="mt-2 pt-1.5 border-t border-white/5 flex items-center justify-between">
+            <span class="text-[10px] ${stock.heldCall ? 'text-blue-300 font-bold' : 'text-slate-500'}">
+              ${stock.heldCall ? '⚡ 揸緊 CALL 優先監控' : '未標記持倉'}
+            </span>
+            <button type="button" data-call-toggle="${stock.symbol}"
+              class="px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                stock.heldCall ? 'bg-[#3b82f6] text-white' : 'bg-[#192131] text-slate-300 hover:bg-blue-600/30 border border-[#2a3750]'
+              }">
+              ${stock.heldCall ? '揸緊 CALL ✓' : '+ 揸緊 CALL'}
+            </button>
+          </div>
+        `;
+        card.addEventListener('click', e => {
+          if (e.target.closest('[data-call-toggle]')) {
+            e.stopPropagation();
+            stock.heldCall = !stock.heldCall;
+            savePersistedSettings();
+            renderAll();
+            return;
+          }
+          selectStock(stock.symbol);
+        });
+        box.appendChild(card);
+      });
+    }
+
+    function renderMainHeader() {
+      const stock = state.stocks[state.selected];
+      if (!stock) return;
+      const pct = stock.prevClose ? ((stock.lastPrice - stock.prevClose) / stock.prevClose) * 100 : 0;
+      const isUp = pct >= 0;
+      const ui = STATE_UI[stock.retestState];
+
+      document.getElementById('mainSymbol').textContent = stock.symbol;
+      document.getElementById('mainName').textContent = stock.name;
+      const b = document.getElementById('mainStateBadge');
+      b.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ui.cls}`;
+      b.textContent = ui.badge;
+
+      const pEl = document.getElementById('mainPrice');
+      pEl.textContent = `$${fmtP(stock.lastPrice)}`;
+      pEl.className = `text-lg font-bold ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}`;
+
+      const cEl = document.getElementById('mainChange');
+      cEl.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
+      cEl.className = `text-xs font-semibold ${isUp ? 'text-[#00d084]' : 'text-[#ff3b5c]'}`;
+
+      const sec = state.dataMode === 'SIM' ? state.sim.secondsLeft : (60 - new Date().getSeconds());
+      document.getElementById('candleTimer').textContent = `00:${String(sec).padStart(2, '0')}`;
+
+      const callBtn = document.getElementById('btnMainCallToggle');
+      const callTxt = document.getElementById('mainCallText');
+      if (stock.heldCall) {
+        callBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all shadow-lg shadow-blue-900/40 bg-[#3b82f6] hover:bg-blue-500 border-blue-400 text-white';
+        callTxt.textContent = '揸緊 CALL ✓';
+      } else {
+        callBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs border transition-all bg-[#0b0e14] hover:bg-[#192131] border-[#2b3852] text-slate-200';
+        callTxt.textContent = '標記持有 CALL';
+      }
+
+      document.querySelectorAll('.kl-mode-btn').forEach(btn => {
+        btn.className = btn.dataset.klmode === stock.klMode
+          ? 'kl-mode-btn px-2 py-1 rounded-lg font-bold transition bg-cyan-600 text-white'
+          : 'kl-mode-btn px-2 py-1 rounded-lg font-semibold transition text-slate-400 hover:text-white';
+      });
+
+      const inp = document.getElementById('inlineKeyInput');
+      if (document.activeElement !== inp) inp.value = fmtP(stock.keyLevel);
+    }
+
+    function renderDirective() {
+      const stock = state.stocks[state.selected];
+      if (!stock) return;
+      const card = document.getElementById('directiveCard');
+      const head = document.getElementById('directiveHeadline');
+      const sub = document.getElementById('directiveSub');
+      document.getElementById('directiveTag').textContent = `${stock.symbol}${stock.heldCall ? ' · 揸緊 CALL' : ''}`;
+      document.getElementById('directiveKey').textContent = `$${fmtP(stock.keyLevel)}`;
+      document.getElementById('directiveStop').textContent = `$${fmtP(getStopLine(stock.keyLevel))}`;
+
+      if (stock.retestState === STATE.BOUNCE) {
+        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-emerald-950/50 border-[#00d084] text-emerald-100';
+        head.textContent = '▲ 回測反彈確認 — 繼續揸住 CALL';
+        head.className = 'text-base font-black leading-snug text-[#00d084]';
+        sub.textContent = '支撐位承接有效，繼續持有 CALL 並以止蝕線防守。';
+      } else if (stock.retestState === STATE.FAILED) {
+        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-rose-950/60 border-[#ff3b5c] animate-pulse-bear text-rose-100';
+        head.textContent = '▼ 回測失敗破位 — 立即止蝕走 CALL';
+        head.className = 'text-base font-black leading-snug text-[#ff3b5c]';
+        sub.textContent = '已跌穿關鍵位與止蝕失效線，切勿扛單，立即止蝕平倉！';
+      } else if (stock.retestState === STATE.RETESTING) {
+        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-amber-950/45 border-amber-400 animate-pulse-warn text-amber-100';
+        head.textContent = '⏳ 正在回測關鍵位 — 盯緊承接';
+        head.className = 'text-base font-black leading-snug text-amber-300';
+        sub.textContent = '價格已回踩容差區，準備依反彈或跌穿訊號決定去留。';
+      } else {
+        card.className = 'rounded-2xl p-3.5 border-2 transition-all bg-[#121722] border-slate-700 text-slate-200';
+        head.textContent = stock.retestState === STATE.BREAKOUT ? '🚀 已突破關鍵位 — 等待回測' : '監測中 · 等待突破關鍵位';
+        head.className = 'text-base font-black leading-snug text-slate-200';
+        sub.textContent = stock.retestState === STATE.BREAKOUT ? '股價已站上關鍵位，留意回踩支撐表現。' : '價格尚未有效突破設定關鍵位，保持耐心。';
+      }
+    }
+
+    function renderLogs() {
+      const box = document.getElementById('signalLogContainer');
+      const items = state.logs.filter(l => {
+        if (state.logFilter === 'ALL') return true;
+        if (state.logFilter === 'HELD') return l.heldCall;
+        return l.type === state.logFilter;
+      });
+      if (!items.length) {
+        box.innerHTML = `<div class="h-28 flex items-center justify-center text-slate-500 text-[11px]">📡 暫無符合條件的提醒紀錄</div>`;
+        return;
+      }
+      box.innerHTML = '';
+      items.forEach(item => {
+        const isB = item.type === 'BOUNCE';
+        const row = document.createElement('div');
+        row.className = `p-2.5 rounded-xl border cursor-pointer transition hover:brightness-110 ${
+          isB ? 'bg-emerald-950/25 border-[#00d084]/35' : 'bg-rose-950/30 border-[#ff3b5c]/45'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="font-black text-xs text-white">${item.symbol}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isB ? 'bg-[#00d084]/20 text-[#00d084]' : 'bg-[#ff3b5c]/25 text-rose-200'}">
+                ${isB ? '▲ 反彈' : '▼ 失敗'}
+              </span>
+              ${item.heldCall ? '<span class="text-[9px] px-1 rounded bg-blue-500/30 text-blue-200">CALL</span>' : ''}
+            </div>
+            <span class="text-[10px] font-mono text-slate-400">${fmtHMS(item.time)}</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1 leading-snug">${item.reason}</p>
+          <div class="flex justify-between mt-1.5 pt-1 border-t border-white/5 text-[10px] font-mono tabular-nums text-slate-400">
+            <span>價 <strong class="text-white">$${fmtP(item.price)}</strong></span>
+            <span>位 <strong class="text-cyan-400">$${fmtP(item.keyLevel)}</strong></span>
+          </div>
+        `;
+        row.addEventListener('click', () => selectStock(item.symbol));
+        box.appendChild(row);
+      });
+    }
+
+    function selectStock(sym) {
+      if (!state.stocks[sym]) return;
+      state.selected = sym;
+      state.chart.scrollOffset = 0;
+      renderAll();
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. 高 DPI HTML5 Canvas 1分鐘 K 線繪圖引擎
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById('klineCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvasWrapper');
+
+    function resizeCanvas() {
+      const r = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(r.width * dpr));
+      canvas.height = Math.max(1, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawChart();
+    }
+
+    function drawChart() {
+      const stock = state.stocks[state.selected];
+      if (!stock || !stock.candles.length) return;
+      const W = wrapper.clientWidth, H = wrapper.clientHeight;
+      if (W <= 0 || H <= 0) return;
+
+      ctx.fillStyle = '#0b0e14';
+      ctx.fillRect(0, 0, W, H);
+
+      const padT = 22, padB = 26, padL = 10, padR = 64;
+      const cW = W - padL - padR;
+      const totalH = H - padT - padB;
+      const priceH = totalH * 0.78;
+      const volH = totalH * 0.18;
+      const volTop = padT + priceH + totalH * 0.04;
+
+      const candles = stock.candles;
+      const visCount = Math.min(candles.length, Math.max(14, state.chart.visibleCount));
+      const maxOff = Math.max(0, candles.length - visCount);
+      state.chart.scrollOffset = Math.min(maxOff, Math.max(0, state.chart.scrollOffset));
+      const endIdx = candles.length - state.chart.scrollOffset;
+      const startIdx = Math.max(0, endIdx - visCount);
+      const vis = candles.slice(startIdx, endIdx);
+      if (!vis.length) return;
+
+      const key = stock.keyLevel;
+      const tol = key * (state.risk.tolerancePct / 100);
+      const stopLine = getStopLine(key);
+
+      let minP = Math.min(stopLine - tol, key - tol);
+      let maxP = key + tol * 1.4;
+      let maxV = 1;
+      vis.forEach(c => {
+        if (c.low < minP) minP = c.low;
+        if (c.high > maxP) maxP = c.high;
+        if (c.vwap < minP) minP = c.vwap;
+        if (c.vwap > maxP) maxP = c.vwap;
+        if (c.volume > maxV) maxV = c.volume;
+      });
+      const span = Math.max(0.05, maxP - minP);
+      minP -= span * 0.09;
+      maxP += span * 0.09;
+      const fullSpan = maxP - minP;
+      const p2y = p => padT + ((maxP - p) / fullSpan) * priceH;
+      const stepX = cW / vis.length;
+      const barW = Math.max(3, Math.min(18, stepX * 0.66));
+
+      // 網格與價格刻度
+      ctx.strokeStyle = '#182235';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 5; i++) {
+        const y = padT + (priceH / 5) * i;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + cW, y); ctx.stroke();
+        ctx.fillText(fmtP(maxP - (fullSpan / 5) * i), padL + cW + 6, y + 3.5);
+      }
+
+      // 回測容差帶
+      const yZT = p2y(key + tol), yZB = p2y(key - tol);
+      ctx.fillStyle = 'rgba(6, 182, 212, 0.12)';
+      ctx.fillRect(padL, yZT, cW, Math.max(2, yZB - yZT));
+
+      // 關鍵位水平線
+      const yKey = p2y(key);
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(padL, yKey); ctx.lineTo(padL + cW, yKey); ctx.stroke();
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(padL + cW + 2, yKey - 8.5, padR - 4, 17);
+      ctx.fillStyle = '#0b0e14';
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.fillText(fmtP(key), padL + cW + 5, yKey + 3.5);
+
+      // 止蝕失效線
+      const yStop = p2y(stopLine);
+      ctx.save();
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, yStop); ctx.lineTo(padL + cW, yStop); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ff3b5c';
+      ctx.fillRect(padL + cW + 2, yStop - 8, padR - 4, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px "JetBrains Mono", monospace';
+      ctx.fillText(fmtP(stopLine), padL + cW + 5, yStop + 3);
+
+      // VWAP 虛線
+      ctx.save();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      vis.forEach((c, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const vy = p2y(c.vwap);
+        if (i === 0) ctx.moveTo(cx, vy); else ctx.lineTo(cx, vy);
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      // K 線與成交量
+      vis.forEach((c, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const isBull = c.close >= c.open;
+        const col = isBull ? '#00d084' : '#ff3b5c';
+
+        const vh = (c.volume / maxV) * volH;
+        ctx.fillStyle = isBull ? 'rgba(0, 208, 132, 0.35)' : 'rgba(255, 59, 92, 0.35)';
+        ctx.fillRect(cx - barW / 2, volTop + volH - vh, barW, vh);
+
+        const yH = p2y(c.high), yL = p2y(c.low), yO = p2y(c.open), yC = p2y(c.close);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(cx, yH); ctx.lineTo(cx, yL); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.fillRect(cx - barW / 2, Math.min(yO, yC), barW, Math.max(1.5, Math.abs(yC - yO)));
+
+        if (c.marker) {
+          ctx.font = 'bold 10px "Inter", "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          if (c.marker.type === 'BO') { ctx.fillStyle = '#60a5fa'; ctx.fillText('BO', cx, yH - 7); }
+          else if (c.marker.type === 'BOUNCE') { ctx.fillStyle = '#00d084'; ctx.fillText('▲ 反彈', cx, yL + 14); }
+          else if (c.marker.type === 'FAIL') { ctx.fillStyle = '#ff3b5c'; ctx.fillText('▼ 失敗', cx, yH - 8); }
+          ctx.textAlign = 'left';
+        }
+
+        const tStep = Math.max(4, Math.floor(vis.length / 6));
+        if (i % tStep === 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(fmtHM(c.time, 'Asia/Hong_Kong'), cx, H - 7);
+          ctx.textAlign = 'left';
+        }
+      });
+
+      // 最新價虛線
+      const latest = candles[candles.length - 1];
+      const yLive = p2y(latest.close);
+      if (yLive >= padT && yLive <= padT + priceH) {
+        const liveCol = latest.close >= latest.open ? '#00d084' : '#ff3b5c';
+        ctx.save();
+        ctx.strokeStyle = liveCol;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, yLive); ctx.lineTo(padL + cW, yLive); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = liveCol;
+        ctx.fillRect(padL + cW + 2, yLive - 8.5, padR - 4, 17);
+        ctx.fillStyle = '#0b0e14';
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.fillText(fmtP(latest.close), padL + cW + 5, yLive + 3.5);
+      }
+
+      // 十字準星與 HUD
+      let hud = latest;
+      if (state.chart.mouseX >= padL && state.chart.mouseX <= padL + cW && state.chart.mouseY >= padT && state.chart.mouseY <= H - padB) {
+        const idx = Math.min(vis.length - 1, Math.max(0, Math.floor((state.chart.mouseX - padL) / stepX)));
+        hud = vis[idx];
+        const snapX = padL + idx * stepX + stepX / 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(snapX, padT); ctx.lineTo(snapX, H - padB);
+        ctx.moveTo(padL, state.chart.mouseY); ctx.lineTo(padL + cW, state.chart.mouseY);
+        ctx.stroke();
+        ctx.restore();
+      }
+      document.getElementById('hudTimeHKT').textContent = fmtHM(hud.time, 'Asia/Hong_Kong');
+      document.getElementById('hudTimeET').textContent = fmtHM(hud.time, 'America/New_York');
+      document.getElementById('hudO').textContent = fmtP(hud.open);
+      document.getElementById('hudH').textContent = fmtP(hud.high);
+      document.getElementById('hudL').textContent = fmtP(hud.low);
+      document.getElementById('hudC').textContent = fmtP(hud.close);
+      document.getElementById('hudV').textContent = fmtVol(hud.volume);
+      document.getElementById('hudVWAP').textContent = fmtP(hud.vwap);
+    }
+
+    function renderAll() {
+      renderWatchlist();
+      renderMainHeader();
+      renderDirective();
+      drawChart();
+    }
+
+    function restartSimTimer() {
+      if (state.sim.timerId) clearInterval(state.sim.timerId);
+      if (state.dataMode !== 'SIM' || !state.sim.running) return;
+      state.sim.timerId = setInterval(stepSimulation, Math.max(110, Math.floor(1000 / state.sim.speed)));
+    }
+
+    // --------------------------------------------------------------------------
+    // 11. 事件綁定
+    // --------------------------------------------------------------------------
+    function bindEvents() {
+      window.addEventListener('resize', resizeCanvas);
+
+      // Canvas 滑鼠互動（縮放、平移、雙擊重置）
+      canvas.addEventListener('mousemove', e => {
+        const r = canvas.getBoundingClientRect();
+        state.chart.mouseX = e.clientX - r.left;
+        state.chart.mouseY = e.clientY - r.top;
+        if (state.chart.isDragging) {
+          const dx = e.clientX - state.chart.dragStartX;
+          const stepPx = Math.max(6, (r.width - 74) / state.chart.visibleCount);
+          state.chart.scrollOffset = Math.max(0, state.chart.dragStartOffset + Math.round(dx / stepPx));
+        }
+        drawChart();
+      });
+      canvas.addEventListener('mousedown', e => {
+        state.chart.isDragging = true;
+        state.chart.dragStartX = e.clientX;
+        state.chart.dragStartOffset = state.chart.scrollOffset;
+      });
+      window.addEventListener('mouseup', () => { state.chart.isDragging = false; });
+      canvas.addEventListener('mouseleave', () => { state.chart.mouseX = -1; state.chart.mouseY = -1; drawChart(); });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        state.chart.visibleCount = Math.min(110, Math.max(14, state.chart.visibleCount + (e.deltaY > 0 ? 4 : -4)));
+        drawChart();
+      }, { passive: false });
+      canvas.addEventListener('dblclick', () => {
+        state.chart.visibleCount = 46;
+        state.chart.scrollOffset = 0;
+        drawChart();
+      });
+
+      // 緊急止蝕橫幅
+      document.getElementById('btnDismissCritical').addEventListener('click', () => {
+        document.getElementById('criticalBanner').classList.add('hidden');
+      });
+      document.getElementById('btnFocusCritical').addEventListener('click', () => {
+        if (state.criticalSymbol) selectStock(state.criticalSymbol);
+      });
+
+      // 主圖按鈕
+      document.getElementById('btnQuickSimBounce').addEventListener('click', () => runScenario('BOUNCE'));
+      document.getElementById('btnQuickSimFail').addEventListener('click', () => runScenario('FAIL'));
+      document.getElementById('btnMainCallToggle').addEventListener('click', () => {
+        const s = state.stocks[state.selected];
+        s.heldCall = !s.heldCall;
+        savePersistedSettings();
+        renderAll();
+      });
+      document.getElementById('btnResetView').addEventListener('click', () => {
+        state.chart.visibleCount = 46;
+        state.chart.scrollOffset = 0;
+        drawChart();
+      });
+
+      // 關鍵位模式切換與手動鎖定
+      document.querySelectorAll('.kl-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = state.stocks[state.selected];
+          s.klMode = btn.dataset.klmode;
+          if (s.levels[s.klMode] != null) s.keyLevel = s.levels[s.klMode];
+          s.retestState = STATE.WAITING;
+          document.getElementById('inlineKeyInput').value = fmtP(s.keyLevel);
+          renderAll();
+        });
+      });
+      const applyKey = () => {
+        const v = parseFloat(document.getElementById('inlineKeyInput').value);
+        if (!isNaN(v) && v > 0) {
+          const s = state.stocks[state.selected];
+          s.klMode = 'MANUAL';
+          s.levels.MANUAL = Number(v.toFixed(2));
+          s.keyLevel = s.levels.MANUAL;
+          s.retestState = STATE.WAITING;
+          document.getElementById('inlineKeyInput').blur();
+          renderAll();
+        }
+      };
+      document.getElementById('btnApplyInlineKey').addEventListener('click', applyKey);
+      document.getElementById('inlineKeyInput').addEventListener('keydown', e => { if (e.key === 'Enter') applyKey(); });
+
+      // 風控設定
+      const syncRiskUI = () => {
+        document.getElementById('sliderTolerance').value = state.risk.tolerancePct;
+        document.getElementById('valTolerance').textContent = state.risk.tolerancePct.toFixed(2) + '%';
+        document.getElementById('sliderStopBuffer').value = state.risk.stopBufferPct;
+        document.getElementById('valStopBuffer').textContent = state.risk.stopBufferPct.toFixed(2) + '%';
+        document.getElementById('sliderBouncePct').value = state.risk.bouncePct;
+        document.getElementById('valBouncePct').textContent = state.risk.bouncePct.toFixed(2) + '%';
+        const bClose = document.getElementById('btnStopModeClose');
+        const bInst = document.getElementById('btnStopModeInstant');
+        if (state.risk.stopMode === 'CLOSE_1M') {
+          bClose.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition bg-blue-600 text-white';
+          bInst.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white';
+        } else {
+          bInst.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition bg-[#ff3b5c] text-white';
+          bClose.className = 'py-1.5 px-1 rounded-lg font-semibold text-center transition text-slate-400 hover:text-white';
+        }
+      };
+      syncRiskUI();
+
+      document.getElementById('btnStopModeClose').addEventListener('click', () => { state.risk.stopMode = 'CLOSE_1M'; syncRiskUI(); savePersistedSettings(); });
+      document.getElementById('btnStopModeInstant').addEventListener('click', () => { state.risk.stopMode = 'INSTANT'; syncRiskUI(); savePersistedSettings(); });
+      document.getElementById('sliderTolerance').addEventListener('input', e => { state.risk.tolerancePct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); drawChart(); });
+      document.getElementById('sliderStopBuffer').addEventListener('input', e => { state.risk.stopBufferPct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); renderDirective(); drawChart(); });
+      document.getElementById('sliderBouncePct').addEventListener('input', e => { state.risk.bouncePct = parseFloat(e.target.value); syncRiskUI(); savePersistedSettings(); });
+
+      // 模擬倍速
+      document.getElementById('btnPlayPause').addEventListener('click', () => {
+        state.sim.running = !state.sim.running;
+        document.getElementById('btnPlayPause').textContent = state.sim.running ? '⏸ 暫停' : '▶ 繼續';
+        restartSimTimer();
+      });
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sim.speed = Number(btn.dataset.speed);
+          document.querySelectorAll('.speed-btn').forEach(b => b.className = 'speed-btn px-2 py-0.5 rounded text-slate-400 hover:text-white');
+          btn.className = 'speed-btn px-2 py-0.5 rounded bg-blue-600 text-white font-bold';
+          restartSimTimer();
+        });
+      });
+
+      // 音效與推播
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+        document.getElementById('soundText').textContent = state.soundEnabled ? '音效開' : '靜音';
+        if (state.soundEnabled) AudioFX.ensure();
+      });
+      document.getElementById('btnToggleNotify').addEventListener('click', async () => {
+        if (!('Notification' in window)) return;
+        if (Notification.permission === 'default') await Notification.requestPermission();
+        if (Notification.permission === 'granted') {
+          state.notifyEnabled = !state.notifyEnabled;
+          document.getElementById('notifyText').textContent = state.notifyEnabled ? '推播已開' : '桌面推播';
+        }
+      });
+
+      // 紀錄篩選
+      document.querySelectorAll('.log-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.logFilter = btn.dataset.filter;
+          document.querySelectorAll('.log-filter-btn').forEach(b => b.className = 'log-filter-btn py-1 rounded-md text-slate-400 hover:text-white');
+          btn.className = 'log-filter-btn py-1 rounded-md bg-[#192131] text-white font-semibold';
+          renderLogs();
+        });
+      });
+      document.getElementById('btnClearLogs').addEventListener('click', () => { state.logs = []; renderLogs(); });
+
+      // 三種數據源設定彈窗
+      const modal = document.getElementById('dataModal');
+      const refreshModalPanels = () => {
+        document.querySelectorAll('.mode-pick-btn').forEach(btn => {
+          const active = btn.dataset.pickMode === state.pendingMode;
+          btn.className = active
+            ? 'mode-pick-btn p-3 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 text-left transition'
+            : 'mode-pick-btn p-3 rounded-xl border border-[#1f2937] bg-[#0b0e14] text-left transition';
+        });
+        document.getElementById('panelFutu').classList.toggle('hidden', state.pendingMode !== 'FUTU');
+        document.getElementById('panelFinnhub').classList.toggle('hidden', state.pendingMode !== 'FINNHUB');
+        document.getElementById('panelSim').classList.toggle('hidden', state.pendingMode !== 'SIM');
+      };
+
+      document.getElementById('btnOpenDataModal').addEventListener('click', () => {
+        state.pendingMode = state.dataMode;
+        document.getElementById('inputFutuUrl').value = state.futu.url;
+        document.getElementById('inputFinnhubKey').value = state.finnhub.apiKey;
+        refreshModalPanels();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('btnCloseDataModal').addEventListener('click', closeModal);
+      document.getElementById('btnCancelDataModal').addEventListener('click', closeModal);
+
+      document.querySelectorAll('.mode-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.pendingMode = btn.dataset.pickMode; refreshModalPanels(); });
+      });
+
+      document.getElementById('btnFutuConnect').addEventListener('click', () => {
+        state.futu.url = document.getElementById('inputFutuUrl').value.trim() || 'ws://localhost:8765';
+        state.dataMode = 'FUTU';
+        disconnectFinnhubWS();
+        if (state.sim.timerId) clearInterval(state.sim.timerId);
+        savePersistedSettings();
+        connectFutuLocalhost();
+      });
+      document.getElementById('btnFutuDisconnect').addEventListener('click', () => disconnectFutuLocalhost(true));
+      document.getElementById('btnFutuSnapshot').addEventListener('click', () => {
+        if (state.futu.ws && state.futu.ws.readyState === WebSocket.OPEN) {
+          state.futu.ws.send(JSON.stringify({ type: 'request_snapshot' }));
+        }
+      });
+
+      document.getElementById('btnSaveDataModal').addEventListener('click', () => {
+        state.futu.url = document.getElementById('inputFutuUrl').value.trim() || 'ws://localhost:8765';
+        state.finnhub.apiKey = document.getElementById('inputFinnhubKey').value.trim();
+        state.dataMode = state.pendingMode;
+        savePersistedSettings();
+
+        if (state.dataMode === 'FUTU') {
+          disconnectFinnhubWS();
+          if (state.sim.timerId) clearInterval(state.sim.timerId);
+          connectFutuLocalhost();
+        } else if (state.dataMode === 'FINNHUB') {
+          disconnectFutuLocalhost(true);
+          if (state.sim.timerId) clearInterval(state.sim.timerId);
+          connectFinnhubWS();
+        } else {
+          disconnectFutuLocalhost(true);
+          disconnectFinnhubWS();
+          updateSourcePill('SIM');
+          restartSimTimer();
+        }
+        closeModal();
+      });
+    }
+
+    // 啟動
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPersistedSettings();
+      initMarketData();
+      bindEvents();
+      updateClocks();
+      setInterval(updateClocks, 1000);
+      resizeCanvas();
+      renderAll();
+      updateSourcePill('SIM');
+      restartSimTimer();
+    });
+  </script>
+</body>
+</html>
